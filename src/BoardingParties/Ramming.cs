@@ -32,6 +32,8 @@ internal static class Ramming
 
 	private static MethodInfo _cancel;
 
+	private static MethodInfo _suspend;
+
 	public static bool Available
 	{
 		get
@@ -65,7 +67,12 @@ internal static class Ramming
 				_ram = type.GetMethod("Ram");
 				_is = type.GetMethod("IsRamming");
 				_cancel = type.GetMethod("Cancel");
+				_suspend = type.GetMethod("SuspendCollision");
 				Plugin.Log("Ramming & Collisions found: boarding by ramming available");
+				if (_suspend == null)
+				{
+					Plugin.Log("Ramming & Collisions is older than 1.1.5: grappled ships may still be pushed apart by the collisions");
+				}
 			}
 		}
 		catch (Exception ex)
@@ -84,6 +91,35 @@ internal static class Ramming
 		catch
 		{
 			return false;
+		}
+	}
+
+	/// <summary>Ships made fast to each other do not collide: renewed once a second while the hooks hold.</summary>
+	public static void Fend(ObjectBase a, ObjectBase b, float dt, ref float clock)
+	{
+		clock -= dt;
+		if (clock <= 0f)
+		{
+			clock = 1f;
+			Suspend(a, b, 5f);
+		}
+	}
+
+	/// <summary>The hooks are let go: time to drift apart before the hulls can collide again.</summary>
+	public static void PartCompany(ObjectBase a, ObjectBase b)
+	{
+		Suspend(a, b, 15f);
+	}
+
+	private static void Suspend(ObjectBase a, ObjectBase b, float seconds)
+	{
+		Look();
+		try
+		{
+			_suspend?.Invoke(null, new object[3] { a, b, seconds });
+		}
+		catch
+		{
 		}
 	}
 

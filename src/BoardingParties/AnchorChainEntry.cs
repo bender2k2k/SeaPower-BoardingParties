@@ -22,7 +22,7 @@ using UnityEngine;
 
 namespace BoardingParties;
 
-[ACPlugin("com.silvio.seapower.boarding", "Boarding Parties", "1.2.2", null, null)]
+[ACPlugin("com.silvio.seapower.boarding", "Boarding Parties", "1.3.0", null, null)]
 public class AnchorChainEntry : IAnchorChainMod
 {
 	public void TriggerEntryPoint()

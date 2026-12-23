@@ -64,15 +64,13 @@ internal sealed class BoardJob
 
 	private float _lastCourse = -1f;
 
-	private Vector3 _rel;
+	private HaulPath _path;
 
-	private float _relYaw;
+	private SpinGuard _guard;
 
-	private float _haul;
+	private float _fendClock;
 
-	private float _finalYaw;
-
-	private bool _antiParallel;
+	private Taskforce _owner;
 
 	private float _clock;
 
@@ -110,6 +108,23 @@ internal sealed class BoardJob
 		if (!Util.Alive(Target))
 		{
 			End("target lost", lost: true);
+			return;
+		}
+		if (_owner == null)
+		{
+			_owner = Boarder._taskforce;
+		}
+		if (Boarder._taskforce != _owner)
+		{
+			Attackers = 0;
+			End("boarding ship changed sides", lost: true);
+			return;
+		}
+		if (Target._taskforce == _owner)
+		{
+			// taken by another of our ships, or struck to us, while we were at it
+			Say(Util.Name(Target) + " is ours already: the boarders of " + Util.Name(Boarder) + " stand down.");
+			End("target is ours", lost: false);
 			return;
 		}
 		if (!_setup)
@@ -216,7 +231,13 @@ internal sealed class BoardJob
 		float num5 = (vector5 - position).magnitude * Util.U2M;
 		float crs;
 		int tele;
-		if (num5 > 80f)
+		if (Yields())
+		{
+			// she is closing us to board as well, and ordered it first: hold on slowly and let her come, or the two circle each other
+			crs = Boarder.transform.eulerAngles.y;
+			tele = 1;
+		}
+		else if (num5 > 80f)
 		{
 			crs = Bearing(position, vector5);
 			tele = 5;
@@ -253,6 +274,17 @@ internal sealed class BoardJob
 		{
 			Grapple();
 		}
+	}
+
+	/// <summary>Two ships closing to board each other: the one that gave the order later does not manoeuvre.</summary>
+	private bool Yields()
+	{
+		BoardJob other = Jobs.Of(Target);
+		if (other == null || other.Target != Boarder || other.Phase != Phase.Approach)
+		{
+			return false;
+		}
+		return other.Start < Start || (other.Start == Start && Target.GetInstanceID() < Boarder.GetInstanceID());
 	}
 
 	private void Throw(double now, float gap, float dv, float tKn)
@@ -380,6 +412,19 @@ internal sealed class BoardJob
 		Grapple();
 	}
 
+	private HaulPath PathNow()
+	{
+		Vector3 d = Boarder.transform.position - Target.transform.position;
+		d.y = 0f;
+		float yaw = Target.transform.eulerAngles.y;
+		d = Quaternion.Inverse(Quaternion.Euler(0f, yaw, 0f)) * d * Util.U2M;
+		Vector2 b = Util.SizeM(Boarder), t = Util.SizeM(Target);
+		return new HaulPath(b.x, b.y, t.x, t.y, d.x, d.z, Mathf.DeltaAngle(yaw, Boarder.transform.eulerAngles.y), _side);
+	}
+
+	/// <summary>The hull path while the hooks are fast, or null.</summary>
+	internal HaulPath Path => Phase == Phase.Hauling || Phase == Phase.Fighting ? _path : null;
+
 	private void Grapple()
 	{
 		// 1.2.2: a ship being boarded cannot board, a ship boarding cannot be boarded (two ships grappling each other spun round each other)
@@ -405,19 +450,28 @@ internal sealed class BoardJob
 			End("target is boarding", lost: false);
 			return;
 		}
-		UnityEngine.Transform transform = Target.transform;
-		UnityEngine.Transform transform2 = Boarder.transform;
-		Vector3 vector = transform2.position - transform.position;
-		vector.y = 0f;
-		_rel = Quaternion.Inverse(Quaternion.Euler(0f, transform.eulerAngles.y, 0f)) * vector;
-		_relYaw = Mathf.DeltaAngle(transform.eulerAngles.y, transform2.eulerAngles.y);
-		_antiParallel = Mathf.Abs(_relYaw) > 90f;
-		_finalYaw = (_antiParallel ? (180f * Mathf.Sign((_relYaw == 0f) ? 1f : _relYaw)) : 0f);
-		if (_side == 0)
+		HaulPath path = PathNow();
+		BoardJob beside = Jobs.Alongside(Target, path, this);
+		if (beside != null)
 		{
-			_side = ((_rel.x >= 0f) ? 1 : (-1));
+			if (Phase == Phase.Approach)
+			{
+				if (GameTime.missionElapsedTime >= _nextNote)
+				{
+					_nextNote = GameTime.missionElapsedTime + 20.0;
+					Say("Hooks held: " + Util.Name(beside.Boarder) + " already lies alongside " + Util.Name(Target) + " on this side.");
+				}
+				return;
+			}
+			Say("Boarding of " + Util.Name(Target) + " given up: " + Util.Name(beside.Boarder) + " already lies alongside.");
+			End("no room alongside", lost: false);
+			return;
 		}
-		_haul = 0f;
+		_path = path;
+		_side = path.Side;
+		_guard = new SpinGuard();
+		_fendClock = 0f;
+		Ramming.Fend(Boarder, Target, 0f, ref _fendClock);
 		try
 		{
 			Boarder.setTelegraph(0);
@@ -437,6 +491,7 @@ internal sealed class BoardJob
 		Say("Grappling hooks away: " + Util.Name(Boarder) + " is hauling alongside " + Util.Name(Target) + ".");
 	}
 
+	/// <summary>She is made fast: every frame she takes her place beside the ship she holds, which is never pushed or turned by it.</summary>
 	private void Hold(float dt, bool hauling)
 	{
 		UnityEngine.Transform transform = Target.transform;
@@ -447,39 +502,46 @@ internal sealed class BoardJob
 			Release();
 			return;
 		}
-		Vector2 vector = Util.SizeM(Boarder);
-		Vector2 vector2 = Util.SizeM(Target);
-		float num = ((vector.y + vector2.y) * 0.5f + 2.5f) * Util.M2U;
-		float num2 = vector2.x * 0.5f * Util.M2U;
+		if (_guard.Tripped(transform.eulerAngles.y, dt, Plugin.MaxHeldTurn.Value, 4.0))
+		{
+			Say(Util.Name(Target) + " swings too fast: the grapples are cut away.", both: true);
+			Plugin.Log($"Spin guard: {Util.Name(Target)} held by {Util.Name(Boarder)}, hooks let go");
+			Release();
+			return;
+		}
+		Ramming.Fend(Boarder, Target, dt, ref _fendClock);
 		if (hauling)
 		{
-			_haul = Mathf.MoveTowards(_haul, 1f, dt / 12f);
-			if (_haul >= 1f)
+			_path.Step(dt);
+			if (_path.Done)
 			{
+				Plugin.Log($"Alongside: {Util.Name(Boarder)} on {Util.Name(Target)} after {_path.Time:0} s");
 				StartFight();
 			}
+			else if (_path.Time > 90.0)
+			{
+				Say("The hooks do not hold: " + Util.Name(Boarder) + " cannot be hauled alongside " + Util.Name(Target) + ".");
+				End("haul failed", lost: false);
+				return;
+			}
 		}
-		float t = _haul * _haul * (3f - 2f * _haul);
-		Vector3 vector3 = Vector3.Lerp(b: new Vector3((float)_side * num, 0f, Mathf.Clamp(_rel.z, 0f - num2, num2)), a: _rel, t: t);
-		float num3 = Mathf.LerpAngle(_relYaw, _finalYaw, t);
+		if (Phase == Phase.Done)
+		{
+			return;
+		}
 		Quaternion quaternion = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
-		Vector3 position = transform.position + quaternion * vector3;
+		Vector3 position = transform.position + quaternion * (new Vector3((float)_path.X, 0f, (float)_path.Z) * Util.M2U);
 		position.y = transform2.position.y;
 		transform2.position = position;
 		Vector3 eulerAngles = transform2.eulerAngles;
-		eulerAngles.y = transform.eulerAngles.y + num3;
+		eulerAngles.y = transform.eulerAngles.y + (float)_path.Yaw;
 		transform2.eulerAngles = eulerAngles;
 		try
 		{
-			Boarder._velocityInKnots = (_antiParallel ? (0f - Target._velocityInKnots) : Target._velocityInKnots);
+			Boarder._velocityInKnots = Target._velocityInKnots * Mathf.Cos((float)_path.Yaw * Mathf.Deg2Rad);
 		}
 		catch
 		{
-		}
-		if (!hauling)
-		{
-			_rel = vector3;
-			_relYaw = num3;
 		}
 	}
 
@@ -832,6 +894,10 @@ internal sealed class BoardJob
 		{
 			Return(Attackers);
 			Attackers = 0;
+		}
+		if (Path != null)
+		{
+			Ramming.PartCompany(Boarder, Target);
 		}
 		Phase = Phase.Done;
 		Visuals.Stop(this);

@@ -1,0 +1,3 @@
+<Project>
+  <!-- keeps the repository's own Directory.Build.props (game references) out of the bench -->
+</Project>

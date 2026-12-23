@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Bench of the hauling alongside: runs the mod's own HaulPath.cs, without the game. dotnet run -c Release -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\BoardingParties\HaulPath.cs" Link="HaulPath.cs" />
+  </ItemGroup>
+</Project>

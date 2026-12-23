@@ -88,6 +88,20 @@ internal static class Jobs
 		return false;
 	}
 
+	/// <summary>Another ship already fast to the target on the same side, where this one would have to lie; or null.</summary>
+	public static BoardJob Alongside(ObjectBase target, HaulPath path, BoardJob except)
+	{
+		foreach (BoardJob value in Active.Values)
+		{
+			HaulPath other = (value != except && value.Target == target) ? value.Path : null;
+			if (other != null && other.Side == path.Side && other.FromZ < path.ToZ && path.FromZ < other.ToZ)
+			{
+				return value;
+			}
+		}
+		return null;
+	}
+
 	/// <summary>the ship she is boarding (hooks fast or fighting), or null</summary>
 	public static ObjectBase BoardingTarget(ObjectBase o)
 	{

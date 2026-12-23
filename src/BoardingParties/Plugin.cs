@@ -22,14 +22,14 @@ using UnityEngine;
 
 namespace BoardingParties;
 
-[BepInPlugin("com.silvio.seapower.boarding", "Boarding Parties", "1.2.2")]
+[BepInPlugin("com.silvio.seapower.boarding", "Boarding Parties", "1.3.0")]
 public class Plugin : BaseUnityPlugin
 {
 	public const string Guid = "com.silvio.seapower.boarding";
 
 	public const string Name = "Boarding Parties";
 
-	public const string Version = "1.2.2";
+	public const string Version = "1.3.0";
 
 	internal static ManualLogSource L;
 
@@ -42,6 +42,8 @@ public class Plugin : BaseUnityPlugin
 	internal static ConfigEntry<float> BoardGapM;
 
 	internal static ConfigEntry<float> MaxGrappleKnots;
+
+	internal static ConfigEntry<float> MaxHeldTurn;
 
 	internal static ConfigEntry<float> RoundSeconds;
 
@@ -88,6 +90,7 @@ public class Plugin : BaseUnityPlugin
 		GrappleRangeM = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding", "GrappleRangeMeters", 25f, "Grappling hooks are thrown when the hulls are this close (m) and the speeds match; the ships are then hauled together.");
 		BoardGapM = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding", "BoardGapMeters", 5f, "The boarders cross when the gap between the hulls is at most this (m).");
 		MaxGrappleKnots = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding", "MaxGrappleKnots", 12f, "A target faster than this cannot be grappled (and tears free if it speeds up).");
+		MaxHeldTurn = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding", "MaxHeldTurnDegPerSecond", 6f, "A grappled ship that keeps turning faster than this for 4 seconds breaks loose (a safety against ships spinning round each other).");
 		RoundSeconds = ((BaseUnityPlugin)this).Config.Bind<float>("Fight", "SecondsPerExchange", 4f, "Game seconds per exchange (one man falls on one side or the other).");
 		PrizeShare = ((BaseUnityPlugin)this).Config.Bind<float>("Fight", "PrizeCrewShare", 0.5f, "Share of the surviving boarders that stays aboard a captured ship as prize crew; the rest return.");
 		CrewPerSqrtTon = ((BaseUnityPlugin)this).Config.Bind<float>("Defence", "CrewPerSqrtTon", 5f, "Fighting crew of a warship without a boarding party = this x sqrt(displacement in t) (Knox ~270, Spruance ~450). Civilian ships: 0.");

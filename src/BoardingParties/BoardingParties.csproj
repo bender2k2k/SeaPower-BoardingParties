@@ -10,6 +10,7 @@
     <Compile Include="AnchorChainEntry.cs" />
     <Compile Include="Colours.cs" />
     <Compile Include="BoardJob.cs" />
+    <Compile Include="HaulPath.cs" />
     <Compile Include="Jobs.cs" />
     <Compile Include="BoardApi.cs" />
     <Compile Include="Ramming.cs" />

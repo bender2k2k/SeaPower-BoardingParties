@@ -1,4 +1,4 @@
-# Boarding Parties 1.2.2 for Sea Power
+# Boarding Parties 1.3.0 for Sea Power
 
 Marines who board and capture ships.
 
@@ -9,7 +9,7 @@ Marines who board and capture ships.
 ## Rules
 - A unit declares its party: `[BoardingParty] Marines=10, Name=Hoplites` (optional `Crew=N`). Rounds shown = men aboard; men = min(men, initial x integrity) as the ship is damaged.
 - Fire the `boarding_party` ammunition at a ship. Salvo menu: **Ram** (default; calls Ramming & Collisions' RamApi by reflection, then grapples if the hulls are close) or **Alongside** (approach on the beam, match speed, grapple at <= 25 m and < 3 kn difference).
-- Grappled ships are held together (2.5 m gap, hauled in 12 s). Above 12 kn the target tears free; apart for 15 s the boarders return.
+- Grappled ships are held together (2.5 m gap). The boarder is eased clear, swung parallel and drawn in: 5 to 25 s, depending on the angle. Above 12 kn the target tears free; apart for 15 s the boarders return.
 - Defenders: the target's party if declared; else warships 5 x sqrt(displacement t) (damage-reduced), civilians 0.
 - Fight: one exchange every 4 s; the attacker wins it with probability A / (A + D x SailorWeight).
 - Capture at zero defenders: `TransferToTaskforce` to the boarder's side (weapons on hold, stopped). Survivors split: half (rounded up) stay as prize crew, the rest return.
@@ -90,7 +90,7 @@ whole crew.
 - **On screen** (`Animate`): 4 to 30 figures in the boarders' colours on the enemy's deck, and musketry from the tops.
 
 ## Configuration
-`BepInEx\config\com.silvio.seapower.boarding.cfg`: GrappleRangeMeters 25, BoardGapMeters 5, MaxGrappleKnots 12, SecondsPerExchange 4, PrizeCrewShare 0.5, CrewPerSqrtTon 5, SailorWeight 1, ApproachTimeoutMinutes 30, BreakAwaySeconds 15.
+`BepInEx\config\com.silvio.seapower.boarding.cfg`: GrappleRangeMeters 25, BoardGapMeters 5, MaxGrappleKnots 12, SecondsPerExchange 4, PrizeCrewShare 0.5, CrewPerSqrtTon 5, SailorWeight 1, ApproachTimeoutMinutes 30, BreakAwaySeconds 15, MaxHeldTurnDegPerSecond 6.
 Sailing ships: BoardShare 0.4, DefendShare 0.6, AssaultBonus 1.3, GrappleReachMeters 45, AiGrappleGapMeters 90, ThrowSeconds 6, MinPrizeCrewShare 0.15, Animate true.
 Boarding fight (1.2): Shock 1.6, ShockExchanges 3, Surprise 0.5, BreakDefenders 0.15, BreakBoarders 0.3, BreakWidth 0.15, MoodDefenders 0.3, MoodBoarders 0.2, LossRate 0.025, CounterRatio 2, CounterChance 0.5. CriticalChance and CriticalFromExchange are no longer used.
 
@@ -124,6 +124,13 @@ ModuleType=SmallMagazine
 - **The captor's colours** use the flag submodel `Flag1`.
 
 ## Version history
+- 1.3.0: ships no longer spin round each other.
+  - Ships made fast together do not collide with each other (needs Ramming & Collisions 1.1.5 if you use that mod).
+  - The boarder is hauled to the side where she lies when the hooks bite, never through the other hull.
+  - Two ships closing to board each other: the one ordered later holds on and lets the other come.
+  - One boarder on each stretch of the side; the others wait.
+  - A fight ends if the ship boarded becomes friendly (e.g. taken by another of your ships).
+  - A grappled ship that keeps spinning breaks loose.
 - 1.2.2: one boarding at a time - a ship being boarded cannot board, a ship boarding cannot be boarded (no more ships grappling each other).
 - 1.2.1: the log and the mod list show the right version.
 - 1.2.0:
