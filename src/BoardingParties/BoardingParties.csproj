@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>BoardingParties</AssemblyName>
+    <RootNamespace>BoardingParties</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <!-- Listed one by one: the order of the files is part of a reproducible build. -->
+  <ItemGroup>
+    <Compile Include="BoardingParties.cs" />
+  </ItemGroup>
+</Project>
