@@ -69,6 +69,7 @@ With `BoardingAI` on, the enemy sends one team at a time, from a helicopter with
 - The trireme of *Classical Trireme* boards with the hooks like the sailing ships; there is no menu any more. Order the hooks within 0.15 nm (280 m).
 - **To ram and board:** order the ram first, then the hooks on the same ship. The men go over when the hulls meet. If the ram misses, she closes for the hooks.
 - Hulls that already touch are made fast at the first throw.
+- The boarder's oars are in on both sides from the approach until her hull is clear again (needs the Galleys plugin 1.1.3 of *Classical Trireme*). Small sailing vessels take their sweeps in when the hooks bite.
 - Grappled ships are held together (2.5 m gap). The boarder is eased clear, swung parallel and drawn in: 5 to 25 s, depending on the angle. Above 12 kn the target tears free; apart for 15 s the boarders return.
 - Defenders: the target's party if declared; else her crew if she is a warship; merchant crews do not fight.
 - Fight: one exchange every 4 s; the attacker wins it with probability A / (A + D x SailorWeight).

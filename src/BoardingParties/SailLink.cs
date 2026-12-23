@@ -42,6 +42,12 @@ internal static class SailLink
 
 	private static MethodInfo _prize;
 
+	private static PropertyInfo _hasSweeps;
+
+	private static FieldInfo _engineOn;
+
+	private static MethodInfo _toggleEngine;
+
 	private static FieldInfo _prof;
 
 	private static FieldInfo _mastPos;
@@ -68,6 +74,9 @@ internal static class SailLink
 				_detach = type2?.GetMethod("Detach", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 				_rejoin = type2?.GetMethod("Rejoin", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 				_prize = type2?.GetMethod("SetPrizeCrew", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				_hasSweeps = type2?.GetProperty("HasSweeps", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				_engineOn = type2?.GetField("EngineOn", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				_toggleEngine = type2?.GetMethod("ToggleEngine", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 				_prof = type2?.GetField("P", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 				_mastPos = _prof?.FieldType.GetField("MastPos", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 				Plugin.Log($"Sailing found: crew link {_alive != null && _detach != null}");
@@ -166,6 +175,26 @@ internal static class SailLink
 			catch
 			{
 			}
+		}
+	}
+
+	/// <summary>A sailing vessel that is rowing takes her sweeps in before she lies alongside.</summary>
+	public static void InSweeps(ObjectBase o)
+	{
+		object obj = Of(o);
+		if (obj == null || _hasSweeps == null || _engineOn == null || _toggleEngine == null)
+		{
+			return;
+		}
+		try
+		{
+			if ((bool)_hasSweeps.GetValue(obj) && (bool)_engineOn.GetValue(obj))
+			{
+				_toggleEngine.Invoke(obj, null);
+			}
+		}
+		catch
+		{
 		}
 	}
 

@@ -462,6 +462,7 @@ internal sealed class BoardJob
 		_path = path;
 		_side = path.Side;
 		_guard = new SpinGuard();
+		SailLink.InSweeps(Boarder);
 		_fendClock = 0f;
 		Ramming.Fend(Boarder, Target, 0f, ref _fendClock);
 		try
