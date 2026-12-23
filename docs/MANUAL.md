@@ -1,21 +1,79 @@
-# Boarding Parties 1.3.0 for Sea Power
+# Boarding Parties 2.0.0 for Sea Power
 
-Marines who board and capture ships.
+Boarding and capturing ships, in two ways:
+
+- **Galleys and sailing ships** throw grappling hooks, haul the enemy alongside and send their men over the rail.
+- **Modern ships and helicopters** send a boarding team: by boat with a ladder, or down a rope. The ships never touch.
 
 ## Files
 - `BoardingParties.dll` - the plugin (loaded by Anchor Chain)
-- `ammunition/boarding_party.ini`, `systems/weapons/boarding_weapons.ini` (`BP_Boarding`), `language_en/` - the weapon and its names
+- `ammunition/`, `systems/weapons/boarding_weapons.ini`, `language_en/` - the hooks as a weapon, and its names
+- `missions/Boarding Parties/` - a modern test mission
 
-## Rules
+## Modern boarding (2.0)
+
+### The order
+1. Select a helicopter in the air, or a warship. **Boarding team** is in her weapons list, with the number of men.
+2. Click it, then right-click the ship to board (Esc to cancel).
+3. To call the team back before anybody is aboard: click the entry again ("Recall boarding team") or cease fire. A new course or a return to base also calls it off.
+
+### Who can send a team
+- **Helicopters** with at least 8 free seats (`TransportCapacity` of the aircraft or of its loadout): up to 16 men. A helicopter that has landed its team takes a new one when it lands on its base.
+- **Warships** of 120 t or more, with a hull at 40 % or better: 4 to 16 men by boat, depending on her size. Not carriers, not submarines, not merchant ships.
+  A ship's file can give another number: `[BoardingParty] Marines=20`, `Name=Marines`.
+
+### By helicopter
+She flies out at 200 ft, comes over the clearest part of the deck, matches the ship's speed and hovers. One man goes down the rope every 4 s (every 15 s by winch when the masts keep her above 27 m). Then she is free again. Limits: target at 25 kn or less, sea state 6 or less.
+
+### By boat
+The ship closes to one mile, lowers the boat and keeps about 450 m off the beam. If you give her another course the boat goes on alone. One man climbs every 10 s. Limits: target at 15 kn or less, sea state 4 or less, and a side no higher than 8 m (25 ft): a higher ship can only be boarded by helicopter.
+
+### What the crew does
+Merchant crews are not soldiers. Each ship decides once:
+
+| Attitude | Chance | What happens |
+|---|---|---|
+| Compliant | 70 % | stops, no resistance: yours in 2 to 5 minutes |
+| Obstructs | 25 % | holds her course at full speed, crew locked in the engine room: 10 to 23 minutes |
+| Resists | 5 % | part of the crew fights with what it has |
+
+A warship of her own side within 5 miles makes her hold out more often; damage makes her give in.
+
+**A warship is another matter.** Her whole crew is against the team, a few armed at first and more every minute. From the bench, 16 men against:
+
+| Target | Taken |
+|---|---|
+| Missile boat, 28 people | nearly always, if she lets herself be caught |
+| Corvette, 90 people | 1 in 8 |
+| Frigate, 215 people | never |
+
+The helicopter also has to reach her through her own anti-aircraft fire, and an open boat close to a warship ready to fire is usually sunk. A ship already wrecked, with few people left, can be taken.
+
+### After the capture
+She changes side, hoists the flag of the nation that took her, stops and holds fire. The team stays aboard as a prize crew and defends her if the enemy tries to take her back.
+
+### Crews
+People aboard, in this order: `[Sail] Complement`, `[BoardingParty] Crew`, `[General] Crew`, otherwise by type and displacement (merchant ships 5 to 30, frigate about 210, large carrier about 4,900). Fewer when the ship is damaged.
+
+### For mission makers: `[CampaignVariables]`
+```ini
+[CampaignVariables]
+BoardingAI=True                      ; the AI may board the player's merchant ships (off by default)
+Boarding_NeutralVessel3=Obstructs    ; attitude of that ship: Compliant, Obstructs or Resists
+Captured_NeutralVessel3=False        ; becomes True when she is taken: use it in a trigger condition
+```
+With `BoardingAI` on, the enemy sends one team at a time, from a helicopter within 20 miles or a warship within 6, against merchant ships of yours that it has detected and that have no warship of yours within 4 miles.
+
+## Grappling hooks: galleys
 - A unit declares its party: `[BoardingParty] Marines=10, Name=Hoplites` (optional `Crew=N`). Rounds shown = men aboard; men = min(men, initial x integrity) as the ship is damaged.
-- Fire the `boarding_party` ammunition at a ship. Salvo menu: **Ram** (default; calls Ramming & Collisions' RamApi by reflection, then grapples if the hulls are close) or **Alongside** (approach on the beam, match speed, grapple at <= 25 m and < 3 kn difference).
+- The trireme of *Classical Trireme* boards with the hooks like the sailing ships; there is no menu any more. Order the hooks within 0.15 nm (280 m).
+- **To ram and board:** order the ram first, then the hooks on the same ship. The men go over when the hulls meet. If the ram misses, she closes for the hooks.
+- Hulls that already touch are made fast at the first throw.
 - Grappled ships are held together (2.5 m gap). The boarder is eased clear, swung parallel and drawn in: 5 to 25 s, depending on the angle. Above 12 kn the target tears free; apart for 15 s the boarders return.
-- Defenders: the target's party if declared; else warships 5 x sqrt(displacement t) (damage-reduced), civilians 0.
+- Defenders: the target's party if declared; else her crew if she is a warship; merchant crews do not fight.
 - Fight: one exchange every 4 s; the attacker wins it with probability A / (A + D x SailorWeight).
-- Capture at zero defenders: `TransferToTaskforce` to the boarder's side (weapons on hold, stopped). Survivors split: half (rounded up) stay as prize crew, the rest return.
-- Collision avoidance is suspended for the boarder and the grappled target.
-- Cease fire (X) or "Recall boarders" brings the survivors back. The AI fires it when the defence weighs at most 0.7 x its men.
-- Right-click menu on your ships with a party: "Board alongside...", "Board by ramming..." (with Ramming & Collisions), "Cancel boarding" / "Recall boarders".
+- Capture at zero defenders. Survivors split: half (rounded up) stay as prize crew, the rest return.
+- Cease fire (X) brings the survivors back. The AI orders the hooks when the defence weighs at most 0.7 x its men.
 
 ## Sailing ships (1.1): grappling hooks and real crews
 The age-of-sail ships of *Hearts of Oak* board with **grappling hooks**. These rules apply to ships that carry
@@ -90,7 +148,8 @@ whole crew.
 - **On screen** (`Animate`): 4 to 30 figures in the boarders' colours on the enemy's deck, and musketry from the tops.
 
 ## Configuration
-`BepInEx\config\com.silvio.seapower.boarding.cfg`: GrappleRangeMeters 25, BoardGapMeters 5, MaxGrappleKnots 12, SecondsPerExchange 4, PrizeCrewShare 0.5, CrewPerSqrtTon 5, SailorWeight 1, ApproachTimeoutMinutes 30, BreakAwaySeconds 15, MaxHeldTurnDegPerSecond 6.
+`BepInEx\config\com.silvio.seapower.boarding.cfg`: GrappleRangeMeters 25, BoardGapMeters 5, MaxGrappleKnots 12, SecondsPerExchange 4, PrizeCrewShare 0.5, SailorWeight 1, ApproachTimeoutMinutes 30, BreakAwaySeconds 15, MaxHeldTurnDegPerSecond 6.
+Modern boarding (2.0): HelicopterTeam 16, TeamWeight 3, HelicopterMaxTargetKnots 25, HelicopterMaxSeaState 6, BoatMaxTargetKnots 15, BoatMaxSeaState 4, BoatMaxFreeboardMeters 8.
 Sailing ships: BoardShare 0.4, DefendShare 0.6, AssaultBonus 1.3, GrappleReachMeters 45, AiGrappleGapMeters 90, ThrowSeconds 6, MinPrizeCrewShare 0.15, Animate true.
 Boarding fight (1.2): Shock 1.6, ShockExchanges 3, Surprise 0.5, BreakDefenders 0.15, BreakBoarders 0.3, BreakWidth 0.15, MoodDefenders 0.3, MoodBoarders 0.2, LossRate 0.025, CounterRatio 2, CounterChance 0.5. CriticalChance and CriticalFromExchange are no longer used.
 
@@ -124,6 +183,12 @@ ModuleType=SmallMagazine
 - **The captor's colours** use the flag submodel `Flag1`.
 
 ## Version history
+- 2.0.0: modern boarding.
+  - Helicopters with 8 seats or more and modern warships send boarding teams; no ini file of theirs has to be changed.
+  - Merchant crews comply, barricade themselves or resist; warships fight back.
+  - Every ship has a crew, by type and displacement.
+  - The AI may board your merchant ships, only in missions that ask for it.
+  - The trireme uses the grappling hooks; the boarding menus are gone.
 - 1.3.0: ships no longer spin round each other.
   - Ships made fast together do not collide with each other (needs Ramming & Collisions 1.1.5 if you use that mod).
   - The boarder is hauled to the side where she lies when the hooks bite, never through the other hull.

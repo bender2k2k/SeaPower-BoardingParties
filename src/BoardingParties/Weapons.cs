@@ -26,10 +26,6 @@ internal static class Weapons
 {
 	public static readonly string[] AmmoNames = new string[3] { "boarding_party", "grc_boarding_party", "grappling_hooks" };
 
-	private static readonly Dictionary<ObjectBase, (Style style, double t)> Pending = new Dictionary<ObjectBase, (Style, double)>();
-
-	private static MethodInfo _tryStart;
-
 	private static readonly Dictionary<(ObjectBase, ObjectBase), double> Declined = new Dictionary<(ObjectBase, ObjectBase), double>();
 
 	public static bool IsBoardingAmmo(string name)
@@ -92,8 +88,7 @@ internal static class Weapons
 				typeof(ReactiveProperty<string>),
 				typeof(bool)
 			}, (Type[])null);
-			_tryStart = AccessTools.Method(AccessTools.TypeByName("SeapowerUI.ViewModels.AttackingState"), "TryStart", (Type[])null, (Type[])null);
-			if (methodInfo != null && _tryStart != null)
+			if (methodInfo != null)
 			{
 				h.Patch((MethodBase)methodInfo, (HarmonyMethod)null, new HarmonyMethod(typeof(Weapons), "SalvoPost", (Type[])null), (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null);
 			}
@@ -108,81 +103,13 @@ internal static class Weapons
 		}
 	}
 
-	private static void SalvoPost(ObjectBase obj, AmmunitionParameters ap, bool isWaypointEdit, ref TrulyObservableCollection<ContextMenuItem> __result)
+	/// <summary>Hooks and boarders have no salvo: the submenu is dropped, the entry itself is the order.</summary>
+	private static void SalvoPost(AmmunitionParameters ap, ref TrulyObservableCollection<ContextMenuItem> __result)
 	{
-		try
+		if (ap != null && IsBoardingAmmo(ap._ammunitionFileName))
 		{
-			if (ap != null && IsBoardingAmmo(ap._ammunitionFileName) && !ap._ammunitionFileName.StartsWith("grappling"))
-			{
-				string ammo = ap._ammunitionFileName;
-				TrulyObservableCollection<ContextMenuItem> trulyObservableCollection = new TrulyObservableCollection<ContextMenuItem>();
-				trulyObservableCollection.Add(Item("Ram (default)", () =>
-				{
-					Fire(obj, ammo, Style.Ram, isWaypointEdit);
-				}));
-				trulyObservableCollection.Add(Item("Alongside", () =>
-				{
-					Fire(obj, ammo, Style.Alongside, isWaypointEdit);
-				}));
-				__result = trulyObservableCollection;
-			}
+			__result = null;
 		}
-		catch (Exception ex)
-		{
-			Plugin.Log("Salvo menu: " + ex.Message);
-		}
-	}
-
-	private static ContextMenuItem Item(string label, Action act)
-	{
-		return new ContextMenuItem(label, null, new DelegateCommand((object _) =>
-		{
-			try
-			{
-				act();
-			}
-			catch (Exception ex)
-			{
-				Plugin.Log("Mode: " + ex.Message);
-			}
-		}));
-	}
-
-	private static void Fire(ObjectBase obj, string ammo, Style style, bool wp)
-	{
-		Pending[obj] = (style, GameTime.missionElapsedTime);
-		try
-		{
-			_tryStart.Invoke(null, new object[5]
-			{
-				Globals._mainGameViewModel?.StateManager,
-				obj,
-				ammo,
-				-1,
-				wp
-			});
-		}
-		catch (Exception ex)
-		{
-			Plugin.Log("TryStart: " + ex.Message);
-		}
-	}
-
-	private static Style ModeFor(ObjectBase o)
-	{
-		if (Pending.TryGetValue(o, out (Style, double) value))
-		{
-			Pending.Remove(o);
-			if (GameTime.missionElapsedTime - value.Item2 < 3600.0)
-			{
-				return value.Item1;
-			}
-		}
-		if (!Ramming.Available)
-		{
-			return Style.Alongside;
-		}
-		return Style.Ram;
 	}
 
 	private static void TasksPre(ObjectBase __instance)
@@ -274,12 +201,18 @@ internal static class Weapons
 			{
 				Plugin.Log("Boarding weapon fired by " + Util.Name(boarder) + " at " + ((targetObject == null) ? "nothing" : Util.Name(targetObject)) + " (" + ammo + ")");
 			}
-			Style style = (ammo.StartsWith("grappling_hooks", StringComparison.OrdinalIgnoreCase) ? Style.Grapple : (ammo.EndsWith("_ram", StringComparison.OrdinalIgnoreCase) ? Style.Ram : ModeFor(boarder)));
 			string text;
+			bool boat = false;
 			double value;
 			if (Jobs.Of(boarder) != null)
 			{
 				text = "already boarding";
+			}
+			else if (!Parties.Of(boarder).Hooks)
+			{
+				// a boarding party on a modern ship goes over in her boat
+				text = targetObject == null ? "no target" : Teams.Of(boarder) != null ? "already boarding" : !boarder.IsPlayerObject && !MissionLink.AiMayBoard ? "ai declines" : Teams.Start(boarder, targetObject);
+				boat = text == null;
 			}
 			else if (targetObject == null || !Util.IsShip(targetObject))
 			{
@@ -289,7 +222,7 @@ internal static class Weapons
 			{
 				text = "ai declines";
 			}
-			else if (!boarder.IsPlayerObject && style == Style.Grapple && Util.GapM(boarder, targetObject) > Plugin.AiGrappleGapMeters.Value)
+			else if (!boarder.IsPlayerObject && Util.GapM(boarder, targetObject) > Plugin.AiGrappleGapMeters.Value)
 			{
 				text = "ai declines";
 				Declined[(boarder, targetObject)] = GameTime.missionElapsedTime + 5.0;
@@ -301,16 +234,11 @@ internal static class Weapons
 			}
 			else
 			{
-				text = Jobs.Start(boarder, targetObject, style);
+				text = Jobs.Start(boarder, targetObject);
 			}
 			if (text == null)
 			{
-				Util.Alert(boarder, style switch
-				{
-					Style.Ram => "Boarding by ramming: " + Util.Name(targetObject), 
-					Style.Grapple => "Grappling hooks have bitten: " + Util.Name(targetObject) + " is hauled alongside, boarders away!", 
-					_ => "Coming alongside " + Util.Name(targetObject) + " to board", 
-				});
+				Util.Alert(boarder, (boat ? "Boarding team ordered to " : "Boarding " + (Ramming.IsRamming(boarder) ? "when the ram strikes: " : "with the grappling hooks: ")) + Util.Name(targetObject));
 			}
 			else if (boarder.IsPlayerObject)
 			{

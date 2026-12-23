@@ -50,7 +50,8 @@ internal class Runner : MonoBehaviour
 				Jobs.Reset();
 				Visuals.Reset();
 				Weapons.ResetDeclined();
-				Ui.InstallOnce(Plugin.H);
+				Teams.Reset();
+				TeamAi.Reset();
 				Plugin.Log("Mission started");
 			}
 			float deltaTime = GameTime.deltaTime;
@@ -62,6 +63,7 @@ internal class Runner : MonoBehaviour
 			if (_dmgClock > 1f)
 			{
 				_dmgClock = 0f;
+				Ui.Refresh();
 				foreach (ObjectBase listOfAllUnit in instance._listOfAllUnits)
 				{
 					if (listOfAllUnit != null && !listOfAllUnit.IsDestroyed && Util.IsShip(listOfAllUnit))
@@ -72,7 +74,7 @@ internal class Runner : MonoBehaviour
 						{
 							Parties.ApplyDamage(listOfAllUnit);
 						}
-						if (party.Declared)
+						if (party.Declared && (!party.Prize || party.Hooks))
 						{
 							Weapons.Sync(listOfAllUnit, party);
 						}
@@ -81,6 +83,9 @@ internal class Runner : MonoBehaviour
 			}
 			Jobs.Tick(deltaTime);
 			Visuals.Tick(deltaTime);
+			Teams.Tick(deltaTime);
+			TeamVisuals.Tick(deltaTime);
+			TeamAi.Tick(deltaTime);
 		}
 		catch (Exception ex)
 		{

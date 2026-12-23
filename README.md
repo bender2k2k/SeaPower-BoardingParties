@@ -1,9 +1,9 @@
 # Boarding Parties for Sea Power
 
-Marines who board and capture ships in Sea Power.
+Boarding and capturing ships in Sea Power: grappling hooks for galleys and sailing ships, helicopters and boats for modern ones.
 
 - **Steam Workshop:** https://steamcommunity.com/sharedfiles/filedetails/?id=3841038570
-- **Version:** 1.3.0
+- **Version:** 2.0.0
 - **Requires:** Anchor Chain
 - **Manual:** [docs/MANUAL.md](docs/MANUAL.md)
 
@@ -27,10 +27,14 @@ The result is in `src/<project>/bin/Release/netstandard2.1/`. The build is deter
 
 ## Bench
 
-`tests/HaulBench` runs the hauling code of the mod outside the game and checks that no ship is pushed or turned:
+Both run the mod's own files outside the game:
+
+- `tests/HaulBench`: ships hauled together by the hooks; no ship is pushed or turned.
+- `tests/TeamBench`: modern boardings - crews, fights, the flight of the helicopter over the deck, the run of the boat.
 
 ```
 dotnet run --project tests/HaulBench -c Release
+dotnet run --project tests/TeamBench -c Release
 ```
 
 ## License

@@ -22,14 +22,14 @@ using UnityEngine;
 
 namespace BoardingParties;
 
-[BepInPlugin("com.silvio.seapower.boarding", "Boarding Parties", "1.3.0")]
+[BepInPlugin("com.silvio.seapower.boarding", "Boarding Parties", "2.0.0")]
 public class Plugin : BaseUnityPlugin
 {
 	public const string Guid = "com.silvio.seapower.boarding";
 
 	public const string Name = "Boarding Parties";
 
-	public const string Version = "1.3.0";
+	public const string Version = "2.0.0";
 
 	internal static ManualLogSource L;
 
@@ -48,8 +48,6 @@ public class Plugin : BaseUnityPlugin
 	internal static ConfigEntry<float> RoundSeconds;
 
 	internal static ConfigEntry<float> PrizeShare;
-
-	internal static ConfigEntry<float> CrewPerSqrtTon;
 
 	internal static ConfigEntry<float> SailorWeight;
 
@@ -79,6 +77,10 @@ public class Plugin : BaseUnityPlugin
 
 	internal static ConfigEntry<bool> Animate;
 
+	internal static ConfigEntry<int> HeloTeam, HeloMaxSea, BoatMaxSea;
+
+	internal static ConfigEntry<float> TeamWeight, HeloMaxKnots, BoatMaxKnots, BoatMaxFreeboard;
+
 	private static StreamWriter _file;
 
 	private void Awake()
@@ -93,7 +95,6 @@ public class Plugin : BaseUnityPlugin
 		MaxHeldTurn = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding", "MaxHeldTurnDegPerSecond", 6f, "A grappled ship that keeps turning faster than this for 4 seconds breaks loose (a safety against ships spinning round each other).");
 		RoundSeconds = ((BaseUnityPlugin)this).Config.Bind<float>("Fight", "SecondsPerExchange", 4f, "Game seconds per exchange (one man falls on one side or the other).");
 		PrizeShare = ((BaseUnityPlugin)this).Config.Bind<float>("Fight", "PrizeCrewShare", 0.5f, "Share of the surviving boarders that stays aboard a captured ship as prize crew; the rest return.");
-		CrewPerSqrtTon = ((BaseUnityPlugin)this).Config.Bind<float>("Defence", "CrewPerSqrtTon", 5f, "Fighting crew of a warship without a boarding party = this x sqrt(displacement in t) (Knox ~270, Spruance ~450). Civilian ships: 0.");
 		SailorWeight = ((BaseUnityPlugin)this).Config.Bind<float>("Defence", "SailorWeight", 1f, "Weight of each defending sailor in the dice, against 1 for a marine.");
 		TimeoutMin = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding", "ApproachTimeoutMinutes", 30f, "An approach that does not grapple in this time is abandoned.");
 		BreakAwaySeconds = ((BaseUnityPlugin)this).Config.Bind<float>("Fight", "BreakAwaySeconds", 15f, "If the ships are pulled apart for this long the boarders jump back and the fight ends.");
@@ -118,6 +119,13 @@ public class Plugin : BaseUnityPlugin
 		CounterChance = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding fight", "CounterChance", 0.5f, "...and then with this chance.");
 		MinPrizeShare = ((BaseUnityPlugin)this).Config.Bind<float>("Sailing ships", "MinPrizeCrewShare", 0.15f, "A prize crew of at least this share of the captured ship's complement is put aboard (a fifth is needed to make sail).");
 		Animate = ((BaseUnityPlugin)this).Config.Bind<bool>("Sailing ships", "Animate", true, "Boarders seen crossing and fighting on the enemy's deck, musketry from the tops.");
+		HeloTeam = Config.Bind("Modern boarding", "HelicopterTeam", 16, "Most men a helicopter lands (it needs at least 8 free seats: TransportCapacity in its file).");
+		TeamWeight = Config.Bind("Modern boarding", "TeamWeight", 3f, "Weight of a trained boarder against an armed sailor (0.6) or a merchant seaman who fights (0.35).");
+		HeloMaxKnots = Config.Bind("Modern boarding", "HelicopterMaxTargetKnots", 25f, "Men can go down the rope on a ship up to this speed.");
+		HeloMaxSea = Config.Bind("Modern boarding", "HelicopterMaxSeaState", 6, "Highest sea state for a landing by rope.");
+		BoatMaxKnots = Config.Bind("Modern boarding", "BoatMaxTargetKnots", 15f, "Men can climb from the boat on a ship up to this speed.");
+		BoatMaxSea = Config.Bind("Modern boarding", "BoatMaxSeaState", 4, "Highest sea state for the boat.");
+		BoatMaxFreeboard = Config.Bind("Modern boarding", "BoatMaxFreeboardMeters", 8f, "A side higher than this (25 ft) cannot be climbed from the boat.");
 		try
 		{
 			string text = System.IO.Path.Combine(Paths.BepInExRootPath, "BoardingParties");
@@ -133,6 +141,7 @@ public class Plugin : BaseUnityPlugin
 		H = new Harmony("com.silvio.seapower.boarding");
 		Patches.Install(H);
 		Weapons.Install(H);
+		Ui.Install(H);
 		GameObject gameObject = new GameObject("BoardingParties_Runner");
 		UnityEngine.Object.DontDestroyOnLoad(gameObject);
 		gameObject.hideFlags = HideFlags.HideAndDontSave;

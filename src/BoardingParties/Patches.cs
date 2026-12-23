@@ -46,13 +46,36 @@ internal static class Patches
 		{
 			Plugin.Log("Patch CeaseFire: " + ex2.Message);
 		}
+		try
+		{
+			h.Patch(AccessTools.Method(typeof(Helicopter), "OnFixedUpdate"), postfix: new HarmonyMethod(typeof(Patches), nameof(HeloPost)));
+		}
+		catch (Exception ex3)
+		{
+			Plugin.Log("Patch helicopter: " + ex3.Message);
+		}
+	}
+
+	/// <summary>Over a ship that is being boarded the helicopter is flown by the mod.</summary>
+	private static void HeloPost(Helicopter __instance)
+	{
+		try
+		{
+			if (!GameTime.IsPaused())
+			{
+				Teams.Fly(__instance, GameTime.fixedDeltaTime);
+			}
+		}
+		catch
+		{
+		}
 	}
 
 	private static void AvoidPre(ObjectCollisionAvoidance __instance, ref ObjectBase value)
 	{
 		try
 		{
-			if (value != null && Jobs.Involved(__instance.ParentObjectBase))
+			if (value != null && (Jobs.Involved(__instance.ParentObjectBase) || Teams.Involved(__instance.ParentObjectBase)))
 			{
 				value = null;
 			}
@@ -66,6 +89,10 @@ internal static class Patches
 	{
 		try
 		{
+			if (report && Teams.Of(__instance) != null)
+			{
+				Teams.Cancel(__instance, "cease fire");
+			}
 			if (report && Jobs.Of(__instance) != null)
 			{
 				Jobs.Cancel(__instance, "cease fire");

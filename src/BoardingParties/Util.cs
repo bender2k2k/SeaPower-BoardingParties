@@ -97,6 +97,71 @@ internal static class Util
 		}
 	}
 
+	/// <summary>Rafts, mines and scenery that the game keeps among the vessels.</summary>
+	public static bool IsProp(ObjectBase o)
+	{
+		try
+		{
+			var roles = o._obp._unitRoles;
+			return roles != null && (roles.Contains(ObjectBaseParameters.UnitRoles.Deco) || roles.Contains(ObjectBaseParameters.UnitRoles.LifeRaft) || roles.Contains(ObjectBaseParameters.UnitRoles.SeaMine));
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	public static ShipKind Kind(ObjectBase o)
+	{
+		try
+		{
+			var roles = o._obp._unitRoles;
+			bool Is(ObjectBaseParameters.UnitRoles r) => roles != null && roles.Contains(r);
+			if (Is(ObjectBaseParameters.UnitRoles.Passenger))
+			{
+				return ShipKind.Passenger;
+			}
+			if (Is(ObjectBaseParameters.UnitRoles.SmallCivilian))
+			{
+				return ShipKind.SmallCivilian;
+			}
+			if (o._obp._isCivilian || Is(ObjectBaseParameters.UnitRoles.Merchant))
+			{
+				return ShipKind.Merchant;
+			}
+			if (Is(ObjectBaseParameters.UnitRoles.Carrier) || Is(ObjectBaseParameters.UnitRoles.CVS) || Is(ObjectBaseParameters.UnitRoles.CVL))
+			{
+				return Is(ObjectBaseParameters.UnitRoles.Landing) ? ShipKind.Landing : ShipKind.Carrier;
+			}
+			if (Is(ObjectBaseParameters.UnitRoles.RAS) || Is(ObjectBaseParameters.UnitRoles.Transport))
+			{
+				return ShipKind.Auxiliary;
+			}
+			if (Is(ObjectBaseParameters.UnitRoles.Landing))
+			{
+				return ShipKind.Landing;
+			}
+		}
+		catch
+		{
+		}
+		return ShipKind.Warship;
+	}
+
+	/// <summary>Merchantmen, passenger ships, fishing boats: people who do not fight as a crew.</summary>
+	public static bool Unarmed(ObjectBase o)
+	{
+		ShipKind k = Kind(o);
+		return k == ShipKind.Merchant || k == ShipKind.SmallCivilian || k == ShipKind.Passenger;
+	}
+
+	public static float DistanceM(ObjectBase a, ObjectBase b)
+	{
+		Vector3 d = a.transform.position - b.transform.position;
+		d.y = 0f;
+		return d.magnitude * U2M;
+	}
+
 	public static float Displacement(ObjectBase o)
 	{
 		try

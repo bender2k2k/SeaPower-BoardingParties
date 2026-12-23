@@ -22,34 +22,21 @@ using UnityEngine;
 
 namespace BoardingParties;
 
+/// <summary>The boarding team of modern ships and helicopters, shown among their weapons. No ini file of theirs is touched.</summary>
 internal static class Ui
 {
-	private static bool _installed;
+	private static readonly List<WeakReference<WeaponEntry>> Entries = new List<WeakReference<WeaponEntry>>();
 
-	public static void InstallOnce(Harmony h)
+	private static readonly ConditionalWeakTable<WeaponEntry, ObjectBase> Owners = new ConditionalWeakTable<WeaponEntry, ObjectBase>();
+
+	private static readonly FieldInfo NameField = AccessTools.Field(typeof(WeaponEntry), "<Name>k__BackingField");
+
+	public static void Install(Harmony h)
 	{
-		//IL_0044: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0051: Expected Obj, but got Unknown
-		//IL_0085: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0092: Expected Obj, but got Unknown
-		if (_installed || h == null)
-		{
-			return;
-		}
-		_installed = true;
 		try
 		{
-			MethodInfo methodInfo = AccessTools.Method(typeof(ObjectBaseViewModel), "GetContextMenuItems", (Type[])null, (Type[])null);
-			if (methodInfo != null)
-			{
-				h.Patch((MethodBase)methodInfo, (HarmonyMethod)null, new HarmonyMethod(typeof(Ui), "OwnMenuPost", (Type[])null), (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null);
-			}
-			MethodInfo methodInfo2 = AccessTools.Method(typeof(MapUnitViewModel), "GetContextMenuItems", (Type[])null, (Type[])null);
-			if (methodInfo2 != null)
-			{
-				h.Patch((MethodBase)methodInfo2, (HarmonyMethod)null, new HarmonyMethod(typeof(Ui), "MapMenuPost", (Type[])null), (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null);
-			}
-			Plugin.Log("UI: boarding entries added to the right-click menus");
+			h.Patch(AccessTools.Method(typeof(ObjectEffectorsViewModel), "CreateWeaponsMenuItems"), postfix: new HarmonyMethod(typeof(Ui), nameof(EntriesPost)));
+			Plugin.Log("UI: boarding team added to the weapons of helicopters and modern ships");
 		}
 		catch (Exception ex)
 		{
@@ -57,106 +44,95 @@ internal static class Ui
 		}
 	}
 
-	private static ContextMenuItem Item(string label, Action act)
-	{
-		return new ContextMenuItem(label, null, new DelegateCommand((object _) =>
-		{
-			try
-			{
-				act?.Invoke();
-			}
-			catch (Exception ex)
-			{
-				Plugin.Log("Menu: " + ex.Message);
-			}
-		}));
-	}
-
-	private static void OwnMenuPost(ObjectBaseViewModel __instance, ref TrulyObservableCollection<ContextMenuItem> __result)
+	private static void EntriesPost(ObjectEffectorsViewModel __instance, ObjectBase objectBase, bool isWaypointEdit)
 	{
 		try
 		{
-			Add(__instance?._objectBase, __result);
-		}
-		catch (Exception ex)
-		{
-			Plugin.Log("Menu: " + ex.Message);
-		}
-	}
-
-	private static void MapMenuPost(MapUnitViewModel __instance, ref TrulyObservableCollection<ContextMenuItem> __result)
-	{
-		try
-		{
-			Add(__instance?.Unit?.BaseObject, __result);
-		}
-		catch (Exception ex)
-		{
-			Plugin.Log("Menu: " + ex.Message);
-		}
-	}
-
-	private static void Add(ObjectBase o, TrulyObservableCollection<ContextMenuItem> menu)
-	{
-		if (menu == null || o == null || !Plugin.Enabled.Value || o._taskforce != Globals._playerTaskforce || !Util.IsShip(o))
-		{
-			return;
-		}
-		Party party = Parties.Of(o);
-		Collection<ContextMenuItem> collection = menu;
-		BoardJob boardJob = Jobs.Of(o);
-		if (boardJob != null)
-		{
-			string label = ((boardJob.Phase == Phase.Fighting) ? $"Recall boarders ({boardJob.Attackers} {boardJob.PartyName.ToLowerInvariant()} on {Util.Name(boardJob.Target)})" : ("Cancel boarding (" + Util.Name(boardJob.Target) + ")"));
-			collection.Add(Item(label, () =>
-			{
-				Jobs.Cancel(o, "cancelled from the menu");
-			}));
-		}
-		else
-		{
-			if (!party.Declared || party.Men <= 0)
+			if (isWaypointEdit || !Plugin.Enabled.Value || objectBase == null || !objectBase.IsPlayerObject)
 			{
 				return;
 			}
-			string text = $"{party.Men} {party.Name.ToLowerInvariant()}";
-			collection.Add(Item("Board alongside... (" + text + ")", () =>
+			int men = Teams.Aboard(objectBase);
+			if (men <= 0)
 			{
-				Pick(o, Style.Alongside);
-			}));
-			if (Ramming.Available)
+				return;
+			}
+			ObjectBase o = objectBase;
+			WeaponEntry entry = new WeaponEntry(o, BaseSystem.SystemType.Generic)
 			{
-				collection.Add(Item("Board by ramming... (" + text + ")", () =>
-				{
-					Pick(o, Style.Ram);
-				}));
+				Label = "Boarding team",
+				AmmoAmount = men,
+				Command = new DelegateCommand((object _) => Click(o))
+			};
+			NameField?.SetValue(entry, "Boarding team");
+			__instance.WeaponEntries.Add(entry);
+			Entries.Add(new WeakReference<WeaponEntry>(entry));
+			Owners.Add(entry, o);
+		}
+		catch (Exception ex)
+		{
+			Plugin.Log("Weapon list: " + ex.Message);
+		}
+	}
+
+	/// <summary>keeps the number of men in the list right</summary>
+	public static void Refresh()
+	{
+		for (int i = Entries.Count - 1; i >= 0; i--)
+		{
+			if (!Entries[i].TryGetTarget(out WeaponEntry e) || !Owners.TryGetValue(e, out ObjectBase o) || o == null)
+			{
+				Entries.RemoveAt(i);
+				continue;
+			}
+			int men = Teams.Aboard(o);
+			if (e.AmmoAmount != men)
+			{
+				e.AmmoAmount = men;
+			}
+			string label = Teams.Of(o) != null && Teams.Of(o).Landed == 0 ? "Recall boarding team" : "Boarding team";
+			if (!Equals(e.Label, label))
+			{
+				e.Label = label;
 			}
 		}
 	}
 
-	private static void Pick(ObjectBase boarder, Style style)
+	private static void Click(ObjectBase o)
 	{
-		if (BoardPickState.Start((ObjectBase target) =>
+		try
 		{
-			if (target == null)
+			TeamJob j = Teams.Of(o);
+			if (j != null)
 			{
-				Util.Alert(boarder, "Boarding: no ship under the cursor.");
-			}
-			else
-			{
-				string text = Jobs.Start(boarder, target, style);
-				if (text != null)
+				if (j.Landed == 0)
 				{
-					Util.Alert(boarder, "Boarding: " + text + ".");
+					Teams.Cancel(o, "recalled");
+					Util.Alert(o, "The boarding team is called back.");
 				}
 				else
 				{
-					Util.Alert(boarder, (style == Style.Ram) ? ("Boarding by ramming: " + Util.Name(target)) : ("Coming alongside " + Util.Name(target) + " to board"));
+					Util.Alert(o, "The boarding team is already going aboard.");
 				}
+				return;
 			}
-		}))
+			if (Teams.Aboard(o) <= 0)
+			{
+				Util.Alert(o, o is Helicopter ? "No boarding team in this helicopter: it takes a new one when it lands." : "No boarding team left aboard.");
+				return;
+			}
+			if (BoardPickState.Start(target =>
+			{
+				string no = target == null ? "no ship under the cursor" : Teams.Start(o, target);
+				Util.Alert(o, no != null ? "Boarding: " + no + "." : "Boarding team ordered to " + Util.Name(target) + ".");
+			}))
+			{
+				Util.Alert(o, "Boarding: right-click the ship to board (Esc to cancel).");
+			}
+		}
+		catch (Exception ex)
 		{
-			Util.Alert(boarder, "Boarding: right-click the ship to board (Esc or middle click to cancel).");
+			Plugin.Log("Click: " + ex.Message);
 		}
 	}
 }

@@ -39,6 +39,15 @@ internal sealed class Party
 	public bool SyncedOnce;
 
 	public bool Sail;
+
+	/// <summary>she fights at the rail: grappling hooks, hulls lashed together. Every other ship sends a boat.</summary>
+	public bool Hooks;
+
+	/// <summary>complement written in the ship's file, or -1</summary>
+	public int Complement = -1;
+
+	/// <summary>these men came aboard as a prize crew: they hold the ship, they are not a team to send away</summary>
+	public bool Prize;
 }
 
 internal static class Parties
@@ -109,6 +118,24 @@ internal static class Parties
 			ObjectBaseParameters obp = o._obp;
 			string text = (string.IsNullOrEmpty(obp._objectIniFolder) ? "vessels" : obp._objectIniFolder);
 			IniHandler iniHandler = Utils.openIniFile("/" + text, "/" + obp._objectIniName + ".ini", logErrors: false);
+			if (iniHandler != null)
+			{
+				value.Complement = iniHandler.readValue("Sail", "Complement", -1, performLogging: false);
+				if (value.Complement <= 0)
+				{
+					value.Complement = iniHandler.readValue("BoardingParty", "Crew", -1, performLogging: false);
+				}
+				if (value.Complement <= 0)
+				{
+					value.Complement = iniHandler.readValue("General", "Crew", -1, performLogging: false);
+				}
+				int n = iniHandler.readValue("WeaponSystems", "NumberOfWeaponSystems", 0, performLogging: false);
+				for (int i = 1; i <= n && !value.Hooks; i++)
+				{
+					string system = iniHandler.readValue("WeaponSystem" + i, "SystemName", "", performLogging: false);
+					value.Hooks = system.StartsWith("BP_Grapples") || system.StartsWith("GRC_Boarding");
+				}
+			}
 			if (iniHandler != null && iniHandler.doesSectionExist("BoardingParty"))
 			{
 				value.Declared = true;
@@ -126,6 +153,19 @@ internal static class Parties
 		return value;
 	}
 
+	/// <summary>People aboard: the men fit for duty of a sailing ship; the number in her file; else by type and displacement. Fewer as she is damaged.</summary>
+	public static int Crew(ObjectBase o)
+	{
+		if (SailLink.HasCrew(o))
+		{
+			return SailLink.Alive(o);
+		}
+		Party party = Of(o);
+		int full = party.Complement > 0 ? party.Complement : Crews.Default(Util.Kind(o), Util.Displacement(o));
+		float whole = Util.Integrity(o);
+		return Mathf.CeilToInt(full * (whole < 0f ? 1f : Mathf.Clamp01(whole / 100f)));
+	}
+
 	public static void Refresh(ObjectBase o)
 	{
 		if (!SailLink.HasCrew(o))
@@ -137,6 +177,7 @@ internal static class Parties
 		{
 			party.Sail = true;
 			party.Declared = true;
+			party.Hooks = true;
 			if (party.Name == "Marines")
 			{
 				party.Name = "Boarders";
@@ -189,14 +230,14 @@ internal static class Parties
 			what = party.Name;
 			return party.Men;
 		}
-		if (Util.IsCivilian(o))
+		if (Util.Unarmed(o))
 		{
+			// her people are there, but they do not fight
 			men = 0;
 			what = "crew";
 			return 0f;
 		}
-		int num = ((party.Crew >= 0) ? party.Crew : Mathf.RoundToInt(Plugin.CrewPerSqrtTon.Value * Mathf.Sqrt(Mathf.Max(1f, Util.Displacement(o)))));
-		num = (men = Mathf.CeilToInt((float)num * Mathf.Clamp01(Mathf.Max(0f, Util.Integrity(o)) / 100f)));
+		int num = men = Crew(o);
 		what = "crew";
 		return (float)num * Plugin.SailorWeight.Value;
 	}

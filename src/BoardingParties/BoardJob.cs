@@ -24,7 +24,7 @@ namespace BoardingParties;
 
 internal enum Style
 {
-	Alongside,
+	/// <summary>she is already ramming the target: the hooks go over when the hulls meet</summary>
 	Ram,
 	Grapple
 }
@@ -256,7 +256,7 @@ internal sealed class BoardJob
 		Steer(crs, tele);
 		try
 		{
-			string text = ((Style == Style.Grapple) ? $"Boarding {Util.Name(Target)}: {num:0} m of water" : ("Boarding " + Util.Name(Target)));
+			string text = $"Boarding {Util.Name(Target)}: {num:0} m of water";
 			if (Boarder.CurrentOrderText.Value != text)
 			{
 				Boarder.CurrentOrderText.Value = text;
@@ -266,14 +266,7 @@ internal sealed class BoardJob
 		{
 		}
 		float num8 = Mathf.Abs(Boarder._velocityInKnots - velocityInKnots);
-		if (Style == Style.Grapple)
-		{
-			Throw(now, num, num8, velocityInKnots);
-		}
-		else if (num <= Plugin.GrappleRangeM.Value && num8 < 3f && velocityInKnots <= Plugin.MaxGrappleKnots.Value)
-		{
-			Grapple();
-		}
+		Throw(now, num, num8, velocityInKnots);
 	}
 
 	/// <summary>Two ships closing to board each other: the one that gave the order later does not manoeuvre.</summary>
@@ -308,12 +301,13 @@ internal sealed class BoardJob
 			return;
 		}
 		_nextThrow = now + (double)Plugin.ThrowSeconds.Value;
-		if (dv > 4f || tKn > Plugin.MaxGrappleKnots.Value)
+		bool touching = gap <= Plugin.BoardGapM.Value;
+		if (!touching && dv > 4f || tKn > Plugin.MaxGrappleKnots.Value)
 		{
 			Say($"Hooks held: {Util.Name(Target)} is running too fast past us ({dv:0.0} kn difference).");
 			return;
 		}
-		float num = Mathf.Lerp(0.95f, 0.6f, Mathf.Clamp01((gap - 10f) / Mathf.Max(1f, value - 10f)));
+		float num = touching ? 1f : Mathf.Lerp(0.95f, 0.6f, Mathf.Clamp01((gap - 10f) / Mathf.Max(1f, value - 10f)));
 		_throws++;
 		if (Rnd.NextDouble() <= (double)num)
 		{
@@ -346,8 +340,11 @@ internal sealed class BoardJob
 			Grapple();
 			return;
 		}
-		Say("Boarding of " + Util.Name(Target) + " failed: the ram did not bring us alongside.");
-		End("ram missed", lost: false);
+		// the ram missed or bounced off: close with the hooks as usual
+		Say("The ram did not bring us alongside " + Util.Name(Target) + ": closing her for the hooks.");
+		Style = Style.Grapple;
+		Phase = Phase.Approach;
+		Start = GameTime.missionElapsedTime;
 	}
 
 	private static float Bearing(Vector3 a, Vector3 b)
@@ -405,11 +402,6 @@ internal sealed class BoardJob
 		catch
 		{
 		}
-	}
-
-	public void GrappleNow()
-	{
-		Grapple();
 	}
 
 	private HaulPath PathNow()
@@ -579,14 +571,16 @@ internal sealed class BoardJob
 		_defWeight = 1f;
 		Parties.DefenceWeight(Target, out _defenders, out _defName);
 		_defIsParty = party2.Declared && (party2.Men > 0 || party2.Crew < 0);
-		if (!_defIsParty && !Util.IsCivilian(Target))
+		if (!_defIsParty && !Util.Unarmed(Target))
 		{
 			_defWeight = Plugin.SailorWeight.Value;
 		}
 		Phase = Phase.Fighting;
 		_clock = 0f;
 		Plugin.Log($"Fight: {Attackers} {PartyName} of {Util.Name(Boarder)} vs {_defenders} {_defName} of {Util.Name(Target)}");
-		Say(string.Format("BOARDING: {0} {1} storm {2}, defended by {3} {4}.", Attackers, PartyName.ToLowerInvariant(), Util.Name(Target), _defenders, _defIsParty ? _defName.ToLowerInvariant() : "crew"), both: true);
+		Say(_defenders > 0
+			? string.Format("BOARDING: {0} {1} storm {2}, defended by {3} {4}.", Attackers, PartyName.ToLowerInvariant(), Util.Name(Target), _defenders, _defIsParty ? _defName.ToLowerInvariant() : "crew")
+			: string.Format("BOARDING: {0} {1} storm {2}: her crew of {3} offers no resistance.", Attackers, PartyName.ToLowerInvariant(), Util.Name(Target), Parties.Crew(Target)), both: true);
 		if (_defenders <= 0)
 		{
 			Capture();
@@ -854,6 +848,7 @@ internal sealed class BoardJob
 		else
 		{
 			party.Declared = true;
+			party.Prize = true;
 			party.Name = PartyName;
 			party.Initial = (party.Men = num);
 			party.Crew = -1;

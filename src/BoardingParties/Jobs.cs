@@ -129,7 +129,7 @@ internal static class Jobs
 		return false;
 	}
 
-	public static string Start(ObjectBase boarder, ObjectBase target, Style style)
+	public static string Start(ObjectBase boarder, ObjectBase target)
 	{
 		if (!Util.Alive(boarder) || !Util.Alive(target))
 		{
@@ -164,7 +164,12 @@ internal static class Jobs
 		{
 			return "she is boarding " + Util.Name(busy) + ": her people are on the other side";
 		}
+		if (Teams.On(target) != null)
+		{
+			return "a boarding team is already at her";
+		}
 		Cancel(boarder, "new boarding order");
+		Style style = Ramming.IsRamming(boarder) ? Style.Ram : Style.Grapple;
 		BoardJob boardJob = new BoardJob
 		{
 			Boarder = boarder,
@@ -174,17 +179,6 @@ internal static class Jobs
 			PartyName = party.Name
 		};
 		float num = Util.GapM(boarder, target);
-		if (style != Style.Grapple && num <= Plugin.GrappleRangeM.Value && target._velocityInKnots <= Plugin.MaxGrappleKnots.Value)
-		{
-			if (Ramming.IsRamming(boarder))
-			{
-				Ramming.Cancel(boarder);
-			}
-			Active[boarder] = boardJob;
-			Plugin.Log($"Boarding order: {Util.Name(boarder)} -> {Util.Name(target)} ({style}), {party.Men} {party.Name}: already {num:0} m apart, grappling at once");
-			boardJob.GrappleNow();
-			return null;
-		}
 		switch (style)
 		{
 		case Style.Grapple:
@@ -200,14 +194,6 @@ internal static class Jobs
 			}
 			return null;
 		case Style.Ram:
-			if (!Ramming.Available)
-			{
-				return "Ramming & Collisions is not installed";
-			}
-			if (!Ramming.Ram(boarder, target))
-			{
-				return "cannot ram that ship";
-			}
 			boardJob.Phase = Phase.Ramming;
 			break;
 		}

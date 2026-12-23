@@ -23,5 +23,16 @@
     <Compile Include="Util.cs" />
     <Compile Include="Visuals.cs" />
     <Compile Include="Weapons.cs" />
+    <Compile Include="Crews.cs" />
+    <Compile Include="TeamFight.cs" />
+    <Compile Include="Mover.cs" />
+    <Compile Include="DropSpot.cs" />
+    <Compile Include="Decks.cs" />
+    <Compile Include="MissionLink.cs" />
+    <Compile Include="Prize.cs" />
+    <Compile Include="TeamJob.cs" />
+    <Compile Include="Teams.cs" />
+    <Compile Include="TeamAi.cs" />
+    <Compile Include="TeamVisuals.cs" />
   </ItemGroup>
 </Project>
