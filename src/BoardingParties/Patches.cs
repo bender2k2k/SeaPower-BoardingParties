@@ -1,0 +1,78 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using AnchorChain;
+using BepInEx;
+using BepInEx.Bootstrap;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using MapControl;
+using Noesis;
+using SeaPower;
+using SeapowerUI;
+using SeapowerUI.ViewModels;
+using UniRx;
+using UnityEngine;
+
+namespace BoardingParties;
+
+internal static class Patches
+{
+	public static void Install(Harmony h)
+	{
+		//IL_0025: Unknown result type (might be due to invalid IL or missing references)
+		//IL_0033: Expected Obj, but got Unknown
+		//IL_0077: Unknown result type (might be due to invalid IL or missing references)
+		//IL_0084: Expected Obj, but got Unknown
+		try
+		{
+			h.Patch((MethodBase)AccessTools.PropertySetter(typeof(ObjectCollisionAvoidance), "UnitToAvoid"), new HarmonyMethod(typeof(Patches), "AvoidPre", (Type[])null), (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null);
+		}
+		catch (Exception ex)
+		{
+			Plugin.Log("Patch UnitToAvoid: " + ex.Message);
+		}
+		try
+		{
+			h.Patch((MethodBase)AccessTools.Method(typeof(ObjectBase), "CeaseFire", (Type[])null, (Type[])null), (HarmonyMethod)null, new HarmonyMethod(typeof(Patches), "CeaseFirePost", (Type[])null), (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null);
+		}
+		catch (Exception ex2)
+		{
+			Plugin.Log("Patch CeaseFire: " + ex2.Message);
+		}
+	}
+
+	private static void AvoidPre(ObjectCollisionAvoidance __instance, ref ObjectBase value)
+	{
+		try
+		{
+			if (value != null && Jobs.Involved(__instance.ParentObjectBase))
+			{
+				value = null;
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	private static void CeaseFirePost(ObjectBase __instance, bool report)
+	{
+		try
+		{
+			if (report && Jobs.Of(__instance) != null)
+			{
+				Jobs.Cancel(__instance, "cease fire");
+			}
+		}
+		catch
+		{
+		}
+	}
+}

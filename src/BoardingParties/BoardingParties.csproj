@@ -6,6 +6,21 @@
   </PropertyGroup>
   <!-- Listed one by one: the order of the files is part of a reproducible build. -->
   <ItemGroup>
-    <Compile Include="BoardingParties.cs" />
+    <Compile Include="AssemblyInfo.cs" />
+    <Compile Include="AnchorChainEntry.cs" />
+    <Compile Include="Colours.cs" />
+    <Compile Include="BoardJob.cs" />
+    <Compile Include="Jobs.cs" />
+    <Compile Include="BoardApi.cs" />
+    <Compile Include="Ramming.cs" />
+    <Compile Include="Parties.cs" />
+    <Compile Include="Patches.cs" />
+    <Compile Include="Plugin.cs" />
+    <Compile Include="Runner.cs" />
+    <Compile Include="SailLink.cs" />
+    <Compile Include="Ui.cs" />
+    <Compile Include="Util.cs" />
+    <Compile Include="Visuals.cs" />
+    <Compile Include="Weapons.cs" />
   </ItemGroup>
 </Project>
