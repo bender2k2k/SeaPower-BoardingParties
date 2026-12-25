@@ -98,13 +98,30 @@ internal static class SailLink
 		}
 	}
 
+	/// <summary>Her men are counted by Sailing and fight as a crew. Not on a galley: there the marines of her file fight, the rowers do not.</summary>
 	public static bool HasCrew(ObjectBase o)
 	{
-		if (Of(o) != null)
+		if (Of(o) != null && !Galley(o))
 		{
 			return _alive != null;
 		}
 		return false;
+	}
+
+	private static PropertyInfo _galley;
+
+	private static bool Galley(ObjectBase o)
+	{
+		object obj = Of(o);
+		try
+		{
+			_galley ??= obj.GetType().GetProperty("IsGalley", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+			return _galley != null && (bool)_galley.GetValue(obj);
+		}
+		catch
+		{
+			return false;
+		}
 	}
 
 	public static int Alive(ObjectBase o)
@@ -182,7 +199,8 @@ internal static class SailLink
 	public static void InSweeps(ObjectBase o)
 	{
 		object obj = Of(o);
-		if (obj == null || _hasSweeps == null || _engineOn == null || _toggleEngine == null)
+		// a galley boats her oars by herself (Galleys)
+		if (obj == null || Galley(o) || _hasSweeps == null || _engineOn == null || _toggleEngine == null)
 		{
 			return;
 		}

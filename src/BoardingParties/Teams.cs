@@ -30,6 +30,7 @@ internal static class Teams
 		TeamVisuals.Reset();
 		Boats.Reset();
 		Colours.Reset();
+		Haven.Reset();
 	}
 
 	/// <summary>Too small to lower a boat: she goes alongside herself and her men climb from her own deck.</summary>

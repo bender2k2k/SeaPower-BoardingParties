@@ -87,6 +87,7 @@ internal static class Prize
 			Colours.HoistNation(ship, nation);
 		}
 		MissionLink.Captured(ship, !freed);
+		Haven.Taken(ship, freed);
 		Plugin.Log($"{(freed ? "FREED" : "CAPTURED")}: {Util.Name(ship)} by a team of {men}; from {from?._nameInMissionFile} to {to?._nameInMissionFile}, flag {nation}");
 		return freed;
 	}

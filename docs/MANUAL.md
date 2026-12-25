@@ -85,6 +85,31 @@ Holder_NeutralVessel3=Neutral        ; the side that holds her now: Taskforce1, 
 ```
 The last three are for trigger conditions (`VariableCheck`); write only those you need.
 
+**Where the prizes go.** Left to themselves, the ships the AI takes stay where they are taken. Two ways to send them somewhere:
+
+1. *A haven*, one line. Two minutes after the capture the prize gets under way for it, and stops when she is within a mile:
+```ini
+Boarding_Haven=40 -12                ; miles east and north of the centre of the map, with a space and no comma; or a unit: Boarding_Haven=Taskforce2Vessel1
+Haven_NeutralVessel3=55 3            ; optional: a haven for that ship alone
+InHaven_NeutralVessel3=False         ; becomes True when she arrives: the time to take her back has run out
+```
+2. *A trigger of the game*, for anything else: the ship can be given orders whoever holds her.
+```ini
+[Mission]
+NumberOfTriggers=1
+
+[Trigger1]
+Name=The prize sails
+Condition_Condition1_Type=VariableCheck
+Condition_Condition1_Variable=Captured_NeutralVessel3
+Condition_Condition1_CheckType=IsTrue
+ConditionsCompleted=<Condition1>
+Action_Units=NeutralVessel3
+Action_UnitWaypoints=40,0,-12
+Action_UnitTelegraph=4
+```
+A trigger fires once; for a ship that may be taken more than once add `Repeatable=True` and a second condition, or use the haven, which starts again at every capture.
+
 **Pirates** need no `BoardingAI`. On the enemy side they board any merchant ship they have detected within 12 miles, neutral or yours, that makes 15 kn or less and has no warship of yours within 4 miles; up to three boardings at once. A dhow or a trawler sends a skiff from 4 miles, a small craft goes alongside herself. They fight less well than a trained team (0.6 to 1), and a ship they hold flies no flag. On the player's side the order is in the weapons list. If you board a pirate ship, the pirates still aboard defend her.
 
 With `BoardingAI` on, the enemy sends one team at a time, from a helicopter within 20 miles or a warship within 6, against merchant ships of yours that it has detected and that have no warship of yours within 4 miles.
@@ -214,7 +239,7 @@ ModuleType=SmallMagazine
   - New figures: modern teams (Western or Soviet uniform by nation) on the rope, on the ladder, in the boat and on deck; sailors of 1800 and hoplites, boarders and defenders, who fight in pairs and fall.
   - A boarding ladder on the ship's side.
   - Small fighting craft (3 to 120 t) board with their own hull.
-  - Pirates, declared by the mission.
+  - Pirates, declared by the mission; the AI can take its prizes to a haven.
   - A ship taken back returns to her own side and flag; the mission can follow who holds her.
 - 2.0.0: modern boarding.
   - Helicopters with 8 seats or more and modern warships send boarding teams; no ini file of theirs has to be changed.

@@ -87,6 +87,7 @@ internal class Runner : MonoBehaviour
 			Boats.Tick(deltaTime);
 			TeamVisuals.Tick(deltaTime);
 			TeamAi.Tick(deltaTime);
+			Haven.Tick(deltaTime);
 		}
 		catch (Exception ex)
 		{

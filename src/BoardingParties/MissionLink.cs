@@ -10,6 +10,7 @@ namespace BoardingParties;
 /// Boarding_&lt;unit>=Compliant|Obstructs|Resists   how the people of that merchant ship behave (unit = her section, e.g. NeutralVessel3)
 /// Boarding_&lt;unit>=Pirates | Pirates 6     she carries pirates (8, or that many), whatever she is
 /// Captured_&lt;unit>=False                True while strangers hold that ship, False again when she is freed
+/// Boarding_Haven=40 -12 | &lt;unit>       where the AI takes its prizes (Haven_&lt;unit> for one ship); InHaven_&lt;unit>=False turns True on arrival
 /// Captures_&lt;unit>=0                    how many times she has changed hands
 /// Holder_&lt;unit>=Neutral                the side that holds her now (Taskforce1, Taskforce2, Neutral)</summary>
 internal static class MissionLink
@@ -44,6 +45,21 @@ internal static class MissionLink
 		{
 			MissionManager.CampaignVariable v = Var("BoardingAI");
 			return v != null && (v._boolValue || v._floatValue > 0f);
+		}
+	}
+
+	public static string Text(string name)
+	{
+		return Var(name)?._stringValue;
+	}
+
+	public static void Set(string name, bool value)
+	{
+		MissionManager.CampaignVariable v = Var(name);
+		if (v != null)
+		{
+			v._boolValue = value;
+			v._floatValue = value ? 1f : 0f;
 		}
 	}
 

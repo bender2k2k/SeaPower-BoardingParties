@@ -43,7 +43,7 @@ The DLL on the Workshop is the one this source gives. Its SHA-256:
 
 | Version | File | SHA-256 |
 |---|---|---|
-| 2.1.0 | `BoardingParties.dll` | `af6a7b7b6d2d896b035e12901db7d5fa9d7c0f70a89d95f2343d61dc24d917a7` |
+| 2.1.0 | `BoardingParties.dll` | `40ec47bb1b9b397d55a437a4c844c5f182106c9042f8818423190e1879b2abb7` |
 
 ## License
 
