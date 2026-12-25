@@ -85,8 +85,6 @@ public class Plugin : BaseUnityPlugin
 
 	private void Awake()
 	{
-		//IL_030b: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0315: Expected Obj, but got Unknown
 		L = this.Logger;
 		Enabled = ((BaseUnityPlugin)this).Config.Bind<bool>("General", "Enabled", true, "Master switch.");
 		GrappleRangeM = ((BaseUnityPlugin)this).Config.Bind<float>("Boarding", "GrappleRangeMeters", 25f, "Grappling hooks are thrown when the hulls are this close (m) and the speeds match; the ships are then hauled together.");

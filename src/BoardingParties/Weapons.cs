@@ -47,14 +47,6 @@ internal static class Weapons
 
 	public static void Install(Harmony h)
 	{
-		//IL_0027: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0035: Expected Obj, but got Unknown
-		//IL_0078: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0086: Expected Obj, but got Unknown
-		//IL_00c9: Unknown result type (might be due to invalid IL or missing references)
-		//IL_00d7: Expected Obj, but got Unknown
-		//IL_0187: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0194: Expected Obj, but got Unknown
 		try
 		{
 			h.Patch((MethodBase)AccessTools.Method(typeof(WeaponSystemLauncher), "launch", (Type[])null, (Type[])null), new HarmonyMethod(typeof(Weapons), "LaunchPre", (Type[])null), (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null);

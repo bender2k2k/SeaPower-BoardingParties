@@ -26,10 +26,6 @@ internal static class Patches
 {
 	public static void Install(Harmony h)
 	{
-		//IL_0025: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0033: Expected Obj, but got Unknown
-		//IL_0077: Unknown result type (might be due to invalid IL or missing references)
-		//IL_0084: Expected Obj, but got Unknown
 		try
 		{
 			h.Patch((MethodBase)AccessTools.PropertySetter(typeof(ObjectCollisionAvoidance), "UnitToAvoid"), new HarmonyMethod(typeof(Patches), "AvoidPre", (Type[])null), (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null, (HarmonyMethod)null);
