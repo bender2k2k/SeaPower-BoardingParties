@@ -37,6 +37,14 @@ dotnet run --project tests/HaulBench -c Release
 dotnet run --project tests/TeamBench -c Release
 ```
 
+## Published builds
+
+The DLL on the Workshop is the one this source gives. Its SHA-256:
+
+| Version | File | SHA-256 |
+|---|---|---|
+| 2.0.0 | `BoardingParties.dll` | `c5c2956c2bcb886913ec1a2704d6dd0503edd8f47fdc1535462289b03dededeb` |
+
 ## License
 
 [MIT](LICENSE). Sea Power is by Triassic Games and published by MicroProse; this is an unofficial mod.

@@ -1,5 +1,7 @@
 # Boarding Parties 2.0.0 for Sea Power
 
+Source code: https://github.com/bender2k2k/SeaPower-BoardingParties
+
 Boarding and capturing ships, in two ways:
 
 - **Galleys and sailing ships** throw grappling hooks, haul the enemy alongside and send their men over the rail.
