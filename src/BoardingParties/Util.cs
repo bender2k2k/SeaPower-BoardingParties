@@ -100,6 +100,10 @@ internal static class Util
 	/// <summary>Rafts, mines and scenery that the game keeps among the vessels.</summary>
 	public static bool IsProp(ObjectBase o)
 	{
+		if (Boats.Is(o))
+		{
+			return true;
+		}
 		try
 		{
 			var roles = o._obp._unitRoles;

@@ -3,7 +3,7 @@
 Boarding and capturing ships in Sea Power: grappling hooks for galleys and sailing ships, helicopters and boats for modern ones.
 
 - **Steam Workshop:** https://steamcommunity.com/sharedfiles/filedetails/?id=3841038570
-- **Version:** 2.0.0
+- **Version:** 2.1.0
 - **Requires:** Anchor Chain
 - **Manual:** [docs/MANUAL.md](docs/MANUAL.md)
 
@@ -43,7 +43,7 @@ The DLL on the Workshop is the one this source gives. Its SHA-256:
 
 | Version | File | SHA-256 |
 |---|---|---|
-| 2.0.0 | `BoardingParties.dll` | `c5c2956c2bcb886913ec1a2704d6dd0503edd8f47fdc1535462289b03dededeb` |
+| 2.1.0 | `BoardingParties.dll` | `5005908f4f64cb9231fbf4b72f9ff6582e6e505d1b913070f7f1c920246c3906` |
 
 ## License
 

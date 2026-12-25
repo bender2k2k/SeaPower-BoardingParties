@@ -78,6 +78,8 @@ internal sealed class BoardJob
 
 	private int _defenders;
 
+	public int Defenders => _defenders;
+
 	private bool _defIsParty;
 
 	private string _defName;

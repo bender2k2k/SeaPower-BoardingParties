@@ -40,6 +40,8 @@ internal sealed class TeamJob
 
 	public TeamFight Fight;
 
+	public Boats.Boat Boat;
+
 	public Decks.Shape Deck;
 
 	/// <summary>+1 starboard, -1 port: the side the boat takes</summary>
@@ -50,7 +52,7 @@ internal sealed class TeamJob
 
 	private GoToWaypointTask _mine;
 
-	private double _nextRoute, _nextNote, _nextMan, _nextShot, _start, _phaseStart, _nextReport, _nextHelm;
+	private double _nextRoute, _nextNote, _nextMan, _start, _phaseStart, _nextReport, _nextHelm;
 
 	private bool _bridgeSaid, _warned, _settled;
 
@@ -443,8 +445,15 @@ internal sealed class TeamJob
 		Vector3 v = Util.Velocity(Carrier) * Util.U2M;
 		Mover = new Mover(d.x, 0, d.z, v.x, v.z, Carrier.transform.eulerAngles.y) { Boat = true, MaxSpeed = 30f * Util.Kn, Accel = 2.0 };
 		BoatSide = Vector3.Dot(Target.transform.right, d) >= 0f ? 1f : -1f;
+		Boat = Boats.Launch(Carrier, Target, Mover, Waiting, Nation);
+		if (Boat == null)
+		{
+			Mover = null;
+			Say("The boat cannot be lowered.");
+			End("no boat", 0);
+			return;
+		}
 		Say($"Boat away: {Waiting} men from {CarrierName} to {Util.Name(Target)}.", both: true);
-		_nextShot = Now + 10.0;
 		Go(TeamPhase.RunIn);
 		TeamVisuals.Start(this);
 	}
@@ -510,13 +519,9 @@ internal sealed class TeamJob
 			return;
 		}
 		Vector3 sv = Util.Velocity(Target) * Util.U2M;
-		float x = BoatSide * (Util.SizeM(Target).y * 0.5f + 2f);
+		float x = BoatSide * (Util.SizeM(Target).y * 0.5f + 2.2f);
 		Mover.Step(dt, sv.x, sv.z, Target.transform.eulerAngles.y, x, Deck.LadderZ, 0, 0);
-		if (Phase == TeamPhase.Aboard)
-		{
-			return;
-		}
-		if (UnderFire())
+		if (BoatLost() || Phase == TeamPhase.Aboard)
 		{
 			return;
 		}
@@ -542,34 +547,28 @@ internal sealed class TeamJob
 		}
 	}
 
-	/// <summary>An open boat in front of a warship that is ready to fight does not live long.</summary>
-	private bool UnderFire()
+	/// <summary>The boat is a unit like any other: whoever sinks it (the target, her escort, an aircraft) drowns the men still in it.</summary>
+	private bool BoatLost()
 	{
-		if (Now < _nextShot)
+		if (Boat == null || Boat.Alive)
 		{
 			return false;
 		}
-		_nextShot = Now + 10.0;
-		if (Util.Unarmed(Target) || Util.Integrity(Target) < 30f)
-		{
-			return false;
-		}
-		try
-		{
-			if (Target._weaponStatus == ObjectBase.WeaponStatus.Hold)
-			{
-				return false;
-			}
-		}
-		catch
-		{
-		}
-		if (Rnd.NextDouble() >= 0.2)
-		{
-			return false;
-		}
+		Boat = null;
+		int lost = Waiting;
 		Waiting = 0;
-		Say($"The boat of {CarrierName} is hit and destroyed by {Util.Name(Target)}.", both: true);
+		if (lost > 0)
+		{
+			Say($"The boat of {CarrierName} is sunk with {lost} men.", both: true);
+		}
+		else
+		{
+			Say($"The boat of {CarrierName} is sunk alongside {Util.Name(Target)}.");
+		}
+		if (Phase == TeamPhase.Aboard)
+		{
+			return true;
+		}
 		if (Landed <= 0)
 		{
 			End("boat destroyed", 0);
@@ -628,6 +627,10 @@ internal sealed class TeamJob
 			{
 				Landed++;
 			}
+		}
+		if (Boat != null)
+		{
+			Boats.Aboard(Boat, Waiting);
 		}
 		if (Waiting > 0)
 		{
@@ -802,6 +805,8 @@ internal sealed class TeamJob
 		TeamPhase was = Phase;
 		Phase = TeamPhase.Done;
 		TeamVisuals.Stop(this);
+		Boats.SendHome(Boat, Carrier);
+		Boat = null;
 		Settle();
 		if (_warned && Util.Alive(Target) && Target._taskforce != Side && !Target.IsPlayerObject)
 		{

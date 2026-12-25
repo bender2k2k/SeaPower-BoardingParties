@@ -33,6 +33,8 @@
     <Compile Include="TeamJob.cs" />
     <Compile Include="Teams.cs" />
     <Compile Include="TeamAi.cs" />
+    <Compile Include="People.cs" />
+    <Compile Include="Boats.cs" />
     <Compile Include="TeamVisuals.cs" />
   </ItemGroup>
 </Project>

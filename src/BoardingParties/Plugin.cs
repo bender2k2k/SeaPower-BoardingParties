@@ -22,14 +22,14 @@ using UnityEngine;
 
 namespace BoardingParties;
 
-[BepInPlugin("com.silvio.seapower.boarding", "Boarding Parties", "2.0.0")]
+[BepInPlugin("com.silvio.seapower.boarding", "Boarding Parties", "2.1.0")]
 public class Plugin : BaseUnityPlugin
 {
 	public const string Guid = "com.silvio.seapower.boarding";
 
 	public const string Name = "Boarding Parties";
 
-	public const string Version = "2.0.0";
+	public const string Version = "2.1.0";
 
 	internal static ManualLogSource L;
 

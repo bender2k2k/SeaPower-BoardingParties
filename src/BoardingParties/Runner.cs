@@ -84,6 +84,7 @@ internal class Runner : MonoBehaviour
 			Jobs.Tick(deltaTime);
 			Visuals.Tick(deltaTime);
 			Teams.Tick(deltaTime);
+			Boats.Tick(deltaTime);
 			TeamVisuals.Tick(deltaTime);
 			TeamAi.Tick(deltaTime);
 		}

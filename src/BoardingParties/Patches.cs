@@ -50,6 +50,29 @@ internal static class Patches
 		{
 			Plugin.Log("Patch helicopter: " + ex3.Message);
 		}
+		try
+		{
+			h.Patch(AccessTools.Method(typeof(Vessel), "OnFixedUpdate"), postfix: new HarmonyMethod(typeof(Patches), nameof(BoatPost)) { priority = Priority.Last });
+		}
+		catch (Exception ex4)
+		{
+			Plugin.Log("Patch vessel: " + ex4.Message);
+		}
+	}
+
+	/// <summary>The boat of a team goes where the mod steers it.</summary>
+	private static void BoatPost(Vessel __instance)
+	{
+		try
+		{
+			if (!GameTime.IsPaused())
+			{
+				Boats.Fixed(__instance);
+			}
+		}
+		catch
+		{
+		}
 	}
 
 	/// <summary>Over a ship that is being boarded the helicopter is flown by the mod.</summary>
@@ -71,7 +94,7 @@ internal static class Patches
 	{
 		try
 		{
-			if (value != null && (Jobs.Involved(__instance.ParentObjectBase) || Teams.Involved(__instance.ParentObjectBase)))
+			if (value != null && (Boats.Is(value) || Boats.Is(__instance.ParentObjectBase) || Jobs.Involved(__instance.ParentObjectBase) || Teams.Involved(__instance.ParentObjectBase)))
 			{
 				value = null;
 			}

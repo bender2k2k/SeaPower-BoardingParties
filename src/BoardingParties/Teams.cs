@@ -28,6 +28,7 @@ internal static class Teams
 		Decks.Reset();
 		MissionLink.Reset();
 		TeamVisuals.Reset();
+		Boats.Reset();
 	}
 
 	/// <summary>The boarding that still holds this helicopter or ship, or null.</summary>

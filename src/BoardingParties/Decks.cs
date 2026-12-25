@@ -110,6 +110,38 @@ internal static class Decks
 		s.Measured = true;
 	}
 
+	/// <summary>How far from the middle line her side is where the ladder hangs (m).</summary>
+	public static float SideX(ObjectBase ship, Shape s, float side)
+	{
+		float half = Util.SizeM(ship).y * 0.5f, best = float.NaN;
+		try
+		{
+			UnityEngine.Transform t = ship.transform;
+			Quaternion turn = Quaternion.Euler(0f, t.eulerAngles.y, 0f);
+			foreach (float up in new[] { 0.85f, 0.5f })
+			{
+				Vector3 from = t.position + turn * (new Vector3(side * (half + 12f), 0f, s.LadderZ) * Util.M2U);
+				from.y = Mathf.Max(0.8f, s.Freeboard * up) * Util.M2U;
+				Ray ray = new Ray(from, turn * new Vector3(-side, 0f, 0f));
+				foreach (Collider c in ship.GetComponentsInChildren<Collider>())
+				{
+					if (c != null && c.enabled && !c.isTrigger && c.Raycast(ray, out RaycastHit hit, (half + 12f) * Util.M2U))
+					{
+						float x = half + 12f - hit.distance * Util.U2M;
+						if (float.IsNaN(best) || x > best)
+						{
+							best = x;
+						}
+					}
+				}
+			}
+		}
+		catch
+		{
+		}
+		return float.IsNaN(best) || best < half * 0.5f || best > half * 1.3f ? half : best;
+	}
+
 	private static float Side(Collider[] parts, Vector3 at, Quaternion turn, float beam, float z, float side)
 	{
 		float y = Top(parts, at, turn, side * beam * 0.42f, z);

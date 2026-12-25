@@ -1,4 +1,4 @@
-# Boarding Parties 2.0.0 for Sea Power
+# Boarding Parties 2.1.0 for Sea Power
 
 Source code: https://github.com/bender2k2k/SeaPower-BoardingParties
 
@@ -10,6 +10,8 @@ Boarding and capturing ships, in two ways:
 ## Files
 - `BoardingParties.dll` - the plugin (loaded by Anchor Chain)
 - `ammunition/`, `systems/weapons/boarding_weapons.ini`, `language_en/` - the hooks as a weapon, and its names
+- `people/` - the figures (nato, wp, uk, fr, hop): one mesh per posture, one texture per uniform
+- `vessels/bp_rib.ini`, `ships/bp_rib/` - the boat of the modern teams, a unit of the game
 - `missions/Boarding Parties/` - a modern test mission
 
 ## Modern boarding (2.0)
@@ -28,7 +30,7 @@ Boarding and capturing ships, in two ways:
 She flies out at 200 ft, comes over the clearest part of the deck, matches the ship's speed and hovers. One man goes down the rope every 4 s (every 15 s by winch when the masts keep her above 27 m). Then she is free again. Limits: target at 25 kn or less, sea state 6 or less.
 
 ### By boat
-The ship closes to one mile, lowers the boat and keeps about 450 m off the beam. If you give her another course the boat goes on alone. One man climbs every 10 s. Limits: target at 15 kn or less, sea state 4 or less, and a side no higher than 8 m (25 ft): a higher ship can only be boarded by helicopter.
+The ship closes to one mile, lowers the boat and keeps about 450 m off the beam. If you give her another course the boat goes on alone. One man climbs every 10 s. **The boat is a unit like any other** (2.1): it is on the map, sensors see it, and guns that are free to fire open up on it, those of the target, of her escorts or of an aircraft. If it is sunk, the men still in it are lost; those already aboard go on. It goes back to the ship by itself. Limits: target at 15 kn or less, sea state 4 or less, and a side no higher than 8 m (25 ft): a higher ship can only be boarded by helicopter.
 
 ### What the crew does
 Merchant crews are not soldiers. Each ship decides once:
@@ -49,7 +51,7 @@ A warship of her own side within 5 miles makes her hold out more often; damage m
 | Corvette, 90 people | 1 in 8 |
 | Frigate, 215 people | never |
 
-The helicopter also has to reach her through her own anti-aircraft fire, and an open boat close to a warship ready to fire is usually sunk. A ship already wrecked, with few people left, can be taken.
+The helicopter also has to reach her through her own anti-aircraft fire, and an open boat in front of a warship ready to fire does not live long. A ship already wrecked, with few people left, can be taken.
 
 ### After the capture
 She changes side, hoists the flag of the nation that took her, stops and holds fire. The team stays aboard as a prize crew and defends her if the enemy tries to take her back.
@@ -148,7 +150,7 @@ whole crew.
 - **Colours.** She hoists the captor's colours.
 - **The AI** orders the grapples only when its boarders weigh at least as much as the enemy's defence, and only within
   `AiGrappleGapMeters` (90 m). Before that, its tactics bring it close.
-- **On screen** (`Animate`): 4 to 30 figures in the boarders' colours on the enemy's deck, and musketry from the tops.
+- **On screen** (`Animate`): boarders and defenders fight in pairs where her own crew figures stand, and there is musketry from the tops.
 
 ## Configuration
 `BepInEx\config\com.silvio.seapower.boarding.cfg`: GrappleRangeMeters 25, BoardGapMeters 5, MaxGrappleKnots 12, SecondsPerExchange 4, PrizeCrewShare 0.5, SailorWeight 1, ApproachTimeoutMinutes 30, BreakAwaySeconds 15, MaxHeldTurnDegPerSecond 6.
@@ -186,6 +188,10 @@ ModuleType=SmallMagazine
 - **The captor's colours** use the flag submodel `Flag1`.
 
 ## Version history
+- 2.1.0:
+  - The boat is a real unit: it can be seen, selected, fired at and sunk.
+  - New figures: modern teams (Western or Soviet uniform by nation) on the rope, on the ladder, in the boat and on deck; sailors of 1800 and hoplites, boarders and defenders, who fight in pairs and fall.
+  - A boarding ladder on the ship's side.
 - 2.0.0: modern boarding.
   - Helicopters with 8 seats or more and modern warships send boarding teams; no ini file of theirs has to be changed.
   - Merchant crews comply, barricade themselves or resist; warships fight back.
