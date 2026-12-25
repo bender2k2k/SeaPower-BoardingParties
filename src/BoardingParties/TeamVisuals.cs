@@ -80,7 +80,7 @@ internal static class TeamVisuals
 		try
 		{
 			_dark ??= Paint(j.Target, new Color(0.07f, 0.08f, 0.09f));
-			Show s = new Show { J = j, Uniform = People.Team(j.Nation) };
+			Show s = new Show { J = j, Uniform = j.Uniform };
 			if (j.ByAir)
 			{
 				s.Rope = Shape(PrimitiveType.Cylinder, null);

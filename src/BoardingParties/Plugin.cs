@@ -77,7 +77,7 @@ public class Plugin : BaseUnityPlugin
 
 	internal static ConfigEntry<bool> Animate;
 
-	internal static ConfigEntry<int> HeloTeam, HeloMaxSea, BoatMaxSea;
+	internal static ConfigEntry<int> HeloTeam, HeloMaxSea, BoatMaxSea, CraftMaxSea;
 
 	internal static ConfigEntry<float> TeamWeight, HeloMaxKnots, BoatMaxKnots, BoatMaxFreeboard;
 
@@ -123,6 +123,7 @@ public class Plugin : BaseUnityPlugin
 		HeloMaxSea = Config.Bind("Modern boarding", "HelicopterMaxSeaState", 6, "Highest sea state for a landing by rope.");
 		BoatMaxKnots = Config.Bind("Modern boarding", "BoatMaxTargetKnots", 15f, "Men can climb from the boat on a ship up to this speed.");
 		BoatMaxSea = Config.Bind("Modern boarding", "BoatMaxSeaState", 4, "Highest sea state for the boat.");
+		CraftMaxSea = Config.Bind("Modern boarding", "SmallCraftMaxSeaState", 3, "Highest sea state for craft under 120 t, which go alongside themselves.");
 		BoatMaxFreeboard = Config.Bind("Modern boarding", "BoatMaxFreeboardMeters", 8f, "A side higher than this (25 ft) cannot be climbed from the boat.");
 		try
 		{

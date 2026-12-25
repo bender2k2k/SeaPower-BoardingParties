@@ -10,7 +10,7 @@ namespace BoardingParties;
 
 /// <summary>
 /// The men who are seen: figures read from the mod's "people" folder (one mesh per posture, one texture per uniform), about 1,500
-/// triangles each. Uniforms: nato, wp (modern teams), uk, fr (sailors of 1800), hop (hoplites). A man changes posture by changing mesh.
+/// triangles each. Uniforms: nato, wp, pir (modern teams, pirates), uk, fr (sailors of 1800), hop (hoplites). A man changes posture by changing mesh.
 /// </summary>
 internal static class People
 {

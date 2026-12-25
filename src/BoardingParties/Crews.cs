@@ -16,6 +16,9 @@ internal enum ShipKind
 /// <summary>People aboard a ship that declares none, from her type and displacement. No game types: shared with the bench.</summary>
 internal static class Crews
 {
+	/// <summary>Under this displacement (t) a ship lowers no boat: she goes alongside herself.</summary>
+	public const double Fast = 120.0, Smallest = 3.0;
+
 	public static int Default(ShipKind kind, double tons)
 	{
 		double d = Math.Max(1.0, tons);
@@ -44,9 +47,10 @@ internal static class Crews
 	/// <summary>Men a modern warship can send away in her boats.</summary>
 	public static int BoatTeam(double tons, int crew)
 	{
-		if (tons < 120.0)
+		if (tons < Fast)
 		{
-			return 0;
+			// she carries them herself, over and above the men who sail and fight her: Boghammar 5, Zhuk 6, P-6 8
+			return tons < Smallest ? 0 : (int)Math.Round(Clamp(4.6 + tons * 0.045, 4.0, 8.0));
 		}
 		return (int)Clamp(Math.Min(8.0 + tons / 1000.0, crew * 0.25), 4.0, 16.0);
 	}

@@ -4,10 +4,10 @@ using UnityEngine;
 
 namespace BoardingParties;
 
-/// <summary>The AI boards the player's merchant ships, only in a mission that asks for it (BoardingAI=True in [CampaignVariables]).</summary>
+/// <summary>The AI boards the player's merchant ships, only in a mission that asks for it: BoardingAI=True in [CampaignVariables], or a ship with pirates (Boarding_&lt;unit>=Pirates).</summary>
 internal static class TeamAi
 {
-	private const float HeloNm = 20f, ShipNm = 6f, EscortNm = 4f;
+	private const float HeloNm = 20f, ShipNm = 6f, PirateNm = 12f, EscortNm = 4f;
 
 	private static float _clock;
 
@@ -27,23 +27,25 @@ internal static class TeamAi
 			return;
 		}
 		_clock = 0f;
-		if (!MissionLink.AiMayBoard)
+		bool all = MissionLink.AiMayBoard, pirates = MissionLink.AnyPirates;
+		if (!all && !pirates)
 		{
 			return;
 		}
 		if (!_said)
 		{
 			_said = true;
-			Plugin.Log("BoardingAI is on: the AI may board merchant ships of the player");
+			Plugin.Log("The AI may board: " + (all ? "merchant ships of the player" : "") + (all && pirates ? "; " : "") + (pirates ? "pirates, any merchant ship" : ""));
 		}
 		Taskforce red = Globals._enemyTaskforce, blue = Globals._playerTaskforce;
 		if (red == null || blue == null)
 		{
 			return;
 		}
+		int busy = 0;
 		foreach (TeamJob j in Teams.All)
 		{
-			if (j.Side == red && j.Phase != TeamPhase.Done)
+			if (j.Side == red && j.Phase != TeamPhase.Done && ++busy >= (pirates ? 3 : 1))
 			{
 				return;
 			}
@@ -51,29 +53,32 @@ internal static class TeamAi
 		var units = Singleton<ObjectsManager>.Instance._listOfAllUnits;
 		ObjectBase who = null, prey = null;
 		float best = float.MaxValue;
-		foreach (ObjectBase t in units)
+		foreach (ObjectBase c in units)
 		{
-			if (t == null || !(t is Vessel) || t._taskforce != blue || !Util.Alive(t) || Util.IsProp(t) || !Util.Unarmed(t) || t.GetMapVehicle(red) == null)
+			if (c == null || c._taskforce != red || !Util.Alive(c))
 			{
 				continue;
 			}
-			if (MissionLink.Escorted(t, EscortNm))
+			bool air = c is Helicopter, pirate = !air && MissionLink.Pirates(c) > 0;
+			if (!all && !pirate || !air && !(c is Vessel) || c is Helicopter h && (!h._isInFlight || !h.HasControl || h.CurrentOrder.Value.OrderType == Order.Type.ReturnToBase))
 			{
 				continue;
 			}
-			foreach (ObjectBase c in units)
+			if (Teams.Of(c) != null || Teams.Aboard(c) <= 0 || !pirate && c._currentEngageTasks != null && c._currentEngageTasks.Count > 0)
 			{
-				if (c == null || c._taskforce != red || !Util.Alive(c))
-				{
-					continue;
-				}
-				bool air = c is Helicopter;
-				if (!air && !(c is Vessel) || c is Helicopter h && (!h._isInFlight || !h.HasControl || h.CurrentOrder.Value.OrderType == Order.Type.ReturnToBase))
+				continue;
+			}
+			float reach = air ? HeloNm : pirate ? PirateNm : ShipNm;
+			foreach (ObjectBase t in units)
+			{
+				// pirates take the merchant ships of anybody; the others only the player's
+				if (t == null || !(t is Vessel) || t._taskforce == red || t._taskforce != blue && !pirate || !Util.Alive(t) || Util.IsProp(t) || !Util.Unarmed(t)
+					|| pirate && Util.Kind(t) == ShipKind.SmallCivilian || t.GetMapVehicle(red) == null)
 				{
 					continue;
 				}
 				float d = Util.DistanceM(c, t) / 1852f;
-				if (d > (air ? HeloNm : ShipNm) || d >= best || c._currentEngageTasks != null && c._currentEngageTasks.Count > 0 || Teams.Aboard(c) <= 0 || Teams.Refuse(c, t, final: true) != null)
+				if (d > reach || d >= best || MissionLink.Guarded(t, blue, EscortNm) || Teams.Refuse(c, t, final: true) != null)
 				{
 					continue;
 				}

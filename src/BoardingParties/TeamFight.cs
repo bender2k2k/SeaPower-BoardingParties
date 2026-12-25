@@ -50,7 +50,7 @@ internal sealed class TeamFight
 
 	private double _clock, _work;
 
-	public TeamFight(Mood mood, int team, int crew, double teamWeight, Func<double> rnd)
+	public TeamFight(Mood mood, int team, int crew, double teamWeight, Func<double> rnd, double garrisonWeight = -1)
 	{
 		Mood = mood;
 		Team = team;
@@ -82,7 +82,7 @@ internal sealed class TeamFight
 			BridgeAt = 120;
 			ShipAt = 300;
 			_menShare = 1.0;
-			_manWeight = teamWeight;
+			_manWeight = garrisonWeight > 0 ? garrisonWeight : teamWeight;
 			break;
 		}
 	}

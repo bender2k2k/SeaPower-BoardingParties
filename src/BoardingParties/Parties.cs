@@ -48,6 +48,14 @@ internal sealed class Party
 
 	/// <summary>these men came aboard as a prize crew: they hold the ship, they are not a team to send away</summary>
 	public bool Prize;
+
+	/// <summary>worth of one man of the prize crew against a boarding team, relative to the team's own</summary>
+	public float Worth = 1f;
+
+	/// <summary>whose she was before anybody took her, and under which flag; the first who did</summary>
+	public Taskforce HomeSide, FirstTaker;
+
+	public string HomeNation;
 }
 
 internal static class Parties

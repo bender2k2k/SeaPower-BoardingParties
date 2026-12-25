@@ -29,6 +29,27 @@ internal static class Teams
 		MissionLink.Reset();
 		TeamVisuals.Reset();
 		Boats.Reset();
+		Colours.Reset();
+	}
+
+	/// <summary>Too small to lower a boat: she goes alongside herself and her men climb from her own deck.</summary>
+	public static bool Fast(ObjectBase o)
+	{
+		float t = o is Vessel ? Util.Displacement(o) : 0f;
+		return t >= Crews.Smallest && t < Crews.Fast;
+	}
+
+	/// <summary>Men of another side are already going aboard this ship, or fighting on her.</summary>
+	public static bool Contested(ObjectBase target, Taskforce side)
+	{
+		foreach (TeamJob j in Active)
+		{
+			if (j.Target == target && j.Side != side && j.Phase >= TeamPhase.RunIn && j.Phase != TeamPhase.Done)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/// <summary>The boarding that still holds this helicopter or ship, or null.</summary>
@@ -65,6 +86,15 @@ internal static class Teams
 		}
 	}
 
+	/// <summary>The team comes back to its ship.</summary>
+	public static void Rejoin(ObjectBase o, int men)
+	{
+		if (Util.Alive(o) && o is Vessel && men > 0 && Gone.TryGetValue(o, out int g))
+		{
+			Gone[o] = Math.Max(0, g - men);
+		}
+	}
+
 	/// <summary>Men this helicopter or ship can send now.</summary>
 	public static int Aboard(ObjectBase o)
 	{
@@ -91,6 +121,12 @@ internal static class Teams
 			if (party.Hooks)
 			{
 				return 0;
+			}
+			int pirates = party.Prize ? 0 : MissionLink.Pirates(o);
+			if (pirates > 0)
+			{
+				Gone.TryGetValue(o, out int away);
+				return Util.Integrity(o) >= 0f && Util.Integrity(o) < 40f || pirates - away < 4 ? 0 : pirates - away;
 			}
 			if (party.Declared)
 			{
@@ -124,14 +160,21 @@ internal static class Teams
 		{
 			return "only ships can be boarded";
 		}
-		if (target._taskforce == carrier._taskforce)
+		bool contested = Contested(target, carrier._taskforce);
+		if (target._taskforce == carrier._taskforce && !contested)
 		{
 			return "that ship is ours";
 		}
-		TeamJob other = On(target);
-		if (other != null && other.Carrier != carrier)
+		foreach (TeamJob j in Active)
 		{
-			return "another team is already on its way to her";
+			if (j.Target == target && j.Carrier != carrier && j.Side == carrier._taskforce && j.Phase != TeamPhase.Done)
+			{
+				return "another team is already on its way to her";
+			}
+		}
+		if (final && contested)
+		{
+			return "there are others aboard her: it has to be decided first";
 		}
 		if (Jobs.IsBeingBoarded(target) || Jobs.BoardingTarget(target) != null)
 		{
@@ -149,6 +192,10 @@ internal static class Teams
 		}
 		catch
 		{
+		}
+		if (Fast(carrier) && sea > Plugin.CraftMaxSea.Value)
+		{
+			return $"sea state {sea} is too high for a craft of her size to lie alongside";
 		}
 		if (sea > (air ? Plugin.HeloMaxSea.Value : Plugin.BoatMaxSea.Value))
 		{

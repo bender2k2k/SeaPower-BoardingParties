@@ -32,6 +32,63 @@ internal static class Colours
 		Pending.Add((prize, captor, Time.unscaledTime + 2f));
 	}
 
+	/// <summary>the flag a ship flew before she was first taken</summary>
+	private static readonly Dictionary<ObjectBase, (Material[][] materials, UnityEngine.Texture[] textures, bool shown)> Own = new Dictionary<ObjectBase, (Material[][], UnityEngine.Texture[], bool)>();
+
+	public static void Reset()
+	{
+		Own.Clear();
+		Pending.Clear();
+		PendingNation.Clear();
+	}
+
+	public static void Remember(ObjectBase ship)
+	{
+		GameObject flag = Own.ContainsKey(ship) ? null : Flag(ship);
+		if (flag == null)
+		{
+			return;
+		}
+		UnityEngine.Renderer[] r = flag.GetComponentsInChildren<UnityEngine.Renderer>(includeInactive: true);
+		Material[][] m = new Material[r.Length][];
+		UnityEngine.Texture[] t = new UnityEngine.Texture[r.Length];
+		for (int i = 0; i < r.Length; i++)
+		{
+			m[i] = r[i].sharedMaterials;
+			t[i] = r[i].sharedMaterial != null && r[i].sharedMaterial.HasProperty("_MainTex") ? r[i].sharedMaterial.GetTexture("_MainTex") : null;
+		}
+		Own[ship] = (m, t, flag.activeSelf);
+	}
+
+	/// <summary>A ship that is freed hoists her own flag again.</summary>
+	public static void Restore(ObjectBase ship)
+	{
+		PendingNation.RemoveAll(p => p.prize == ship);
+		Pending.RemoveAll(p => p.prize == ship);
+		try
+		{
+			GameObject flag = Flag(ship);
+			if (flag == null || !Own.TryGetValue(ship, out var own))
+			{
+				return;
+			}
+			UnityEngine.Renderer[] r = flag.GetComponentsInChildren<UnityEngine.Renderer>(includeInactive: true);
+			for (int i = 0; i < r.Length && i < own.materials.Length; i++)
+			{
+				r[i].sharedMaterials = own.materials[i];
+				if (own.textures[i] != null)
+				{
+					r[i].material.SetTexture("_MainTex", own.textures[i]);
+				}
+			}
+			flag.SetActive(own.shown);
+		}
+		catch (Exception ex)
+		{
+			Plugin.Log("colours: " + ex.Message);
+		}
+	}
+
 	private static readonly List<(ObjectBase prize, string nation, float at)> PendingNation = new List<(ObjectBase, string, float)>();
 
 	/// <summary>The flag of a nation, for a captor that flies none of its own (a helicopter): the same flags the missions use.</summary>

@@ -61,6 +61,51 @@ Fight("frigate wrecked to 12%, 16 v 26", Mood.Warship, 16, 26, .5, 1);
 Fight("prize crew retaken, 16 v 8", Mood.Garrison, 16, 8, .85, 1);
 Fight("prize crew holds, 8 v 16", Mood.Garrison, 8, 16, 0, .15);
 
+Fight("pirates, 5 from a Boghammar v merchant that resists", Mood.Resists, 5, 20, .4, 1);
+{
+	(double taken, double left) Held(int team, int pirates, double w)
+	{
+		int won = 0; double left = 0;
+		for (int i = 0; i < 4000; i++)
+		{
+			var f = new TeamFight(Mood.Garrison, team, pirates, 3, rng.NextDouble, w); FightEnd e = FightEnd.None;
+			while (e == FightEnd.None) e = f.Step(0.5, rng.NextDouble);
+			if (e == FightEnd.Taken) { won++; left += f.Team; }
+		}
+		return (won / 4000.0, won > 0 ? left / won : 0);
+	}
+	var a = Held(12, 8, 1.8); Check("12 marines retake a prize from 8 pirates", a.taken > .9, $"{a.taken:P0}, {a.left:0.0} left");
+	a = Held(8, 8, 1.8); Check("8 marines against 8 pirates", a.taken > .5, $"{a.taken:P0}, {a.left:0.0} left");
+	a = Held(5, 8, 1.8); Check("5 marines against 8 pirates", a.taken < .6, $"{a.taken:P0}, {a.left:0.0} left");
+}
+foreach (var c in new[] { ("raft 1 t", 1.0, 0), ("Boghammar 7 t", 7, 5), ("Zhuk 39 t", 39, 6), ("P-6 77 t", 77, 8), ("Komar 81 t", 81, 8) })
+	Check($"men of {c.Item1}", Crews.BoatTeam(c.Item2, 5) == c.Item3, $"{Crews.BoatTeam(c.Item2, 5)}");
+
+// ---- small craft alongside with their own hull: they arrive and never cut through the ship
+{
+	int never = 0, through = 0, n = 4000; var when = new List<double>();
+	for (int i = 0; i < n; i++)
+	{
+		double L = 50 + 250 * rng.NextDouble(), B = L * .15, cb = 2.7 + 5 * rng.NextDouble(), cl = cb * 4.5, ladder = (rng.NextDouble() - .5) * L * .5;
+		double kn = rng.NextDouble() * 15, head = rng.NextDouble() * 360, a = rng.NextDouble() * 6.283, h0 = rng.NextDouble() * 360, r = 700;
+		var m = new Mover(r * Math.Sin(a), 0, r * Math.Cos(a), 15 * Math.Sin(Rad(h0)), 15 * Math.Cos(Rad(h0)), h0) { Boat = true, MaxSpeed = Math.Min(40, 22 + 24 * rng.NextDouble()) * .5144, Accel = 2 };
+		double side = m.X * Math.Cos(Rad(head)) - m.Z * Math.Sin(Rad(head)) >= 0 ? 1 : -1, t = 0, dt = new[] { 1 / 30.0, 1 / 6.0, .5 }[i % 3]; bool cut = false, there = false;
+		while (t < 900 && !there)
+		{
+			double along = m.X * Math.Sin(Rad(head)) + m.Z * Math.Cos(Rad(head)), abeam = m.X * Math.Cos(Rad(head)) - m.Z * Math.Sin(Rad(head));
+			if (Math.Abs(along) < L / 2 && Math.Abs(abeam) < B / 2 + cb / 2) cut = true;
+			double gx = side * (B / 2 + 1 + cb / 2 + Mover.Wide(along - ladder));
+			m.Step(dt, kn * .5144 * Math.Sin(Rad(head)), kn * .5144 * Math.Cos(Rad(head)), head, gx, ladder, 0, 0);
+			there = m.Dist < 3 && m.RelSpeed < 1.5; t += dt;
+		}
+		if (!there) never++; else when.Add(t);
+		if (cut) through++;
+	}
+	when.Sort();
+	Check("small craft arrive", never == 0, $"{never} of {n} never; median {(when.Count > 0 ? when[when.Count / 2] : 0):0} s");
+	Check("small craft do not cut through the ship", through < n * .01, $"{through} of {n}");
+}
+
 // ---- flight and boat runs: they arrive, never overshoot into the ship, keep station at any time step
 double Rad(double a) => a * Math.PI / 180;
 int runs = 0, late = 0; double worst = 0, maxAcc = 0, minHigh = 999, turnMax = 0; var times = new List<double>();

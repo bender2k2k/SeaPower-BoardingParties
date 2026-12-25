@@ -37,6 +37,12 @@ internal static class Boats
 
 		public bool Placed, Lost;
 
+		/// <summary>no rubber boat but a small ship of the game, steered by the mod only while she goes alongside and draws off</summary>
+		public bool Own;
+
+		/// <summary>half length and half beam where the sea is asked, height of the hull over it (game units)</summary>
+		public float Long = 3.4f, Broad = 1.2f, Base;
+
 		public bool Alive => V != null && Util.Alive(V);
 	}
 
@@ -66,7 +72,7 @@ internal static class Boats
 		}
 	}
 
-	public static Boat Launch(ObjectBase ship, ObjectBase target, Mover m, int men, string nation)
+	public static Boat Launch(ObjectBase ship, ObjectBase target, Mover m, int men, string nation, string uniform)
 	{
 		try
 		{
@@ -82,7 +88,7 @@ internal static class Boats
 			}
 			v.transform.position = at;
 			v._geoPosition = geo;
-			Boat b = new Boat { V = v, To = target, Mother = ship, M = m, Men = men, Uniform = People.Team(nation) };
+			Boat b = new Boat { V = v, To = target, Mother = ship, M = m, Men = men, Uniform = uniform };
 			All[v] = b;
 			Seat(b);
 			Plugin.Log($"Boat of {Util.Name(ship)} in the water, {men} men");
@@ -93,6 +99,66 @@ internal static class Boats
 			Plugin.Log("Boat: " + ex);
 			return null;
 		}
+	}
+
+	public static bool Steered(ObjectBase o)
+	{
+		return o is Vessel && All.TryGetValue(o, out Boat b) && b.Own;
+	}
+
+	/// <summary>A small craft that goes alongside with her own hull.</summary>
+	public static Boat Adopt(Vessel v, ObjectBase target, Mover m, int men)
+	{
+		Vector2 size = Util.SizeM(v);
+		Vector3 e = v.transform.eulerAngles, p = v.transform.position;
+		Boat b = new Boat { V = v, To = target, Mother = target, M = m, Men = men, Own = true, Long = size.x * 0.4f, Broad = size.y * 0.4f };
+		b.Y = p.y;
+		b.Pitch = (float)Mover.Wrap(e.x);
+		b.Roll = (float)Mover.Wrap(e.z);
+		b.Base = Mathf.Clamp(p.y - Level(b, p.x, p.z, e.y, out _, out _), -1f * Util.M2U, 1f * Util.M2U);
+		b.Placed = true;
+		All[v] = b;
+		return b;
+	}
+
+	/// <summary>Her men are over: she draws off abeam before the game has her back.</summary>
+	private static void LetGo(Boat b)
+	{
+		b.Home = true;
+		b.Late = 0f;
+		b.M.MaxSpeed = Math.Min(b.M.MaxSpeed, 12);
+	}
+
+	private static bool DrawnOff(Boat b, float dt)
+	{
+		b.Late += dt;
+		Vector3 v = Util.Velocity(b.To) * Util.U2M, right = b.To.transform.right, ahead = b.To.transform.forward;
+		float side = right.x * (float)b.M.X + right.z * (float)b.M.Z >= 0f ? 1f : -1f, along = ahead.x * (float)b.M.X + ahead.z * (float)b.M.Z;
+		b.M.Step(dt, v.x, v.z, b.To.transform.eulerAngles.y, side * (Util.SizeM(b.To).y * 0.5f + 80f), along, 0, 0);
+		return b.M.Dist < 20.0 || b.Late > 60f;
+	}
+
+	/// <summary>The game steers her again, with the way she has on.</summary>
+	private static void HandBack(Boat b)
+	{
+		try
+		{
+			Rigidbody body = b.V.GetComponent<Rigidbody>();
+			if (body != null && !body.isKinematic)
+			{
+				body.velocity = new Vector3((float)b.M.VX, 0f, (float)b.M.VZ) * Util.M2U;
+			}
+			if (b.V.getTelegraph() < 1)
+			{
+				b.V.setTelegraph(1);
+			}
+			Ramming.PartCompany(b.V, b.To);
+		}
+		catch (Exception ex)
+		{
+			Plugin.Log("Craft: " + ex.Message);
+		}
+		Plugin.Log(Util.Name(b.V) + " has drawn off");
 	}
 
 	/// <summary>Coxswain and men, two and two along the tubes.</summary>
@@ -135,6 +201,11 @@ internal static class Boats
 		{
 			return;
 		}
+		if (b.Own)
+		{
+			LetGo(b);
+			return;
+		}
 		b.Home = true;
 		b.Mother = mother;
 		b.Late = 0f;
@@ -171,6 +242,12 @@ internal static class Boats
 				continue;
 			}
 			b.Clock += dt;
+			if (b.Own && (!Util.Alive(b.To) || b.Home && DrawnOff(b, dt)))
+			{
+				(gone ??= new List<ObjectBase>()).Add(e.Key);
+				HandBack(b);
+				continue;
+			}
 			if (Util.Alive(b.To))
 			{
 				Ramming.Fend(b.V, b.To, dt, ref b.Fend);
@@ -179,7 +256,7 @@ internal static class Boats
 			{
 				Ramming.Fend(b.V, b.Mother, dt, ref b.Fend2);
 			}
-			if (b.Home && Return(b, dt))
+			if (b.Home && !b.Own && Return(b, dt))
 			{
 				(gone ??= new List<ObjectBase>()).Add(e.Key);
 				b.Crew.Clear();
@@ -290,14 +367,20 @@ internal static class Boats
 		float x = p.x + (float)b.M.X * Util.M2U, z = p.z + (float)b.M.Z * Util.M2U, h = (float)b.M.Heading;
 		if (dt > 0f || !b.Placed)
 		{
-			Quaternion q = Quaternion.Euler(0f, h, 0f);
-			Vector3 f = q * Vector3.forward * (3.4f * Util.M2U), r = q * Vector3.right * (1.2f * Util.M2U);
-			float bow = Sea(x + f.x, z + f.z), stern = Sea(x - f.x, z - f.z), right = Sea(x + r.x, z + r.z), left = Sea(x - r.x, z - r.z);
+			float level = Level(b, x, z, h, out float pitch, out float roll), y;
 			// she planes: a little higher and nose up when she is fast, and she slaps
 			float fast = Mathf.Clamp01((float)b.M.Speed / 12f);
-			float y = (bow + stern + right + left) * 0.25f + (0.02f + 0.16f * fast + 0.05f * fast * Mathf.Sin(b.Clock * 5.3f)) * Util.M2U;
-			float pitch = -Mathf.Atan2(bow - stern, 6.8f * Util.M2U) * Mathf.Rad2Deg - 3.5f * fast + 0.8f * fast * Mathf.Sin(b.Clock * 5.3f + 1f);
-			float roll = Mathf.Atan2(right - left, 2.4f * Util.M2U) * Mathf.Rad2Deg + 1.2f * Mathf.Sin(b.Clock * 1.7f);
+			if (b.Own)
+			{
+				y = level + b.Base;
+				pitch -= 2f * fast;
+			}
+			else
+			{
+				y = level + (0.02f + 0.16f * fast + 0.05f * fast * Mathf.Sin(b.Clock * 5.3f)) * Util.M2U;
+				pitch += -3.5f * fast + 0.8f * fast * Mathf.Sin(b.Clock * 5.3f + 1f);
+				roll += 1.2f * Mathf.Sin(b.Clock * 1.7f);
+			}
 			float k = b.Placed ? 1f - Mathf.Exp(-5f * dt) : 1f;
 			b.Y = Mathf.Lerp(b.Y, y, k);
 			b.Pitch = Mathf.Lerp(b.Pitch, Mathf.Clamp(pitch, -20f, 20f), k);
@@ -313,6 +396,17 @@ internal static class Boats
 			body.velocity = Vector3.zero;
 			body.angularVelocity = Vector3.zero;
 		}
+	}
+
+	/// <summary>Mean height of the sea under her, and the tilt it gives her.</summary>
+	private static float Level(Boat b, float x, float z, float heading, out float pitch, out float roll)
+	{
+		Quaternion q = Quaternion.Euler(0f, heading, 0f);
+		Vector3 f = q * Vector3.forward * (b.Long * Util.M2U), r = q * Vector3.right * (b.Broad * Util.M2U);
+		float bow = Sea(x + f.x, z + f.z), stern = Sea(x - f.x, z - f.z), right = Sea(x + r.x, z + r.z), left = Sea(x - r.x, z - r.z);
+		pitch = -Mathf.Atan2(bow - stern, 2f * b.Long * Util.M2U) * Mathf.Rad2Deg;
+		roll = Mathf.Atan2(right - left, 2f * b.Broad * Util.M2U) * Mathf.Rad2Deg;
+		return (bow + stern + right + left) * 0.25f;
 	}
 
 	private static bool _looked;

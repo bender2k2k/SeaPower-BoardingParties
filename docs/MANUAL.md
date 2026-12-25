@@ -10,9 +10,9 @@ Boarding and capturing ships, in two ways:
 ## Files
 - `BoardingParties.dll` - the plugin (loaded by Anchor Chain)
 - `ammunition/`, `systems/weapons/boarding_weapons.ini`, `language_en/` - the hooks as a weapon, and its names
-- `people/` - the figures (nato, wp, uk, fr, hop): one mesh per posture, one texture per uniform
+- `people/` - the figures (nato, wp, pir, uk, fr, hop): one mesh per posture, one texture per uniform
 - `vessels/bp_rib.ini`, `ships/bp_rib/` - the boat of the modern teams, a unit of the game
-- `missions/Boarding Parties/` - a modern test mission
+- `missions/Boarding Parties/` - two test missions: modern boarding, pirates
 
 ## Modern boarding (2.0)
 
@@ -24,6 +24,8 @@ Boarding and capturing ships, in two ways:
 ### Who can send a team
 - **Helicopters** with at least 8 free seats (`TransportCapacity` of the aircraft or of its loadout): up to 16 men. A helicopter that has landed its team takes a new one when it lands on its base.
 - **Warships** of 120 t or more, with a hull at 40 % or better: 4 to 16 men by boat, depending on her size. Not carriers, not submarines, not merchant ships.
+- **Small fighting craft** from 3 to 120 t (Boghammar, P-4, P-6, Zhuk, Libelle, Komar...): 4 to 8 men, whom they carry over and above their crew. They have no boat: they go alongside themselves.
+- **Pirates**: any ship, dhows and fishing boats too, that the mission declares (see below).
   A ship's file can give another number: `[BoardingParty] Marines=20`, `Name=Marines`.
 
 ### By helicopter
@@ -31,6 +33,9 @@ She flies out at 200 ft, comes over the clearest part of the deck, matches the s
 
 ### By boat
 The ship closes to one mile, lowers the boat and keeps about 450 m off the beam. If you give her another course the boat goes on alone. One man climbs every 10 s. **The boat is a unit like any other** (2.1): it is on the map, sensors see it, and guns that are free to fire open up on it, those of the target, of her escorts or of an aircraft. If it is sunk, the men still in it are lost; those already aboard go on. It goes back to the ship by itself. Limits: target at 15 kn or less, sea state 4 or less, and a side no higher than 8 m (25 ft): a higher ship can only be boarded by helicopter.
+
+### Small craft alongside
+From 700 m she runs in, lies alongside at the speed of the target and the men climb from her own deck; then she draws off and is free again, without her team. Limits: target at 15 kn or less, sea state 3 or less, a side no higher than 8 m. She is under fire like any other unit, and if she is lost the men still in her go with her. Another order while she runs in calls the boarding off. One craft at a time boards a ship; the others can cover her.
 
 ### What the crew does
 Merchant crews are not soldiers. Each ship decides once:
@@ -56,6 +61,15 @@ The helicopter also has to reach her through her own anti-aircraft fire, and an 
 ### After the capture
 She changes side, hoists the flag of the nation that took her, stops and holds fire. The team stays aboard as a prize crew and defends her if the enemy tries to take her back.
 
+### Taken back, and taken again
+A ship can change hands any number of times. Whoever comes to a prize fights the prize crew aboard, and she does not stop for him.
+
+- **Freed.** When her own side takes her back, she hoists her own flag again and her crew works her. A neutral ship freed by the player goes back to being neutral. The team returns to the ship it came from (a helicopter takes a new one on its base).
+- **Kept.** A ship that you were the first to seize, or that belongs to the enemy, stays yours. The AI keeps what it takes, except ships of its own side.
+- **Two sides at once.** If others are already going aboard, or fighting there, a team can still be sent, also to a ship of your own: it waits close by and goes in when the matter is decided. If the crew has thrown the boarders out, it is not needed.
+
+Bench, men against 8 pirates who hold a ship: 12 always win, 8 five times in six, 5 about one time in four.
+
 ### Crews
 People aboard, in this order: `[Sail] Complement`, `[BoardingParty] Crew`, `[General] Crew`, otherwise by type and displacement (merchant ships 5 to 30, frigate about 210, large carrier about 4,900). Fewer when the ship is damaged.
 
@@ -64,8 +78,15 @@ People aboard, in this order: `[Sail] Complement`, `[BoardingParty] Crew`, `[Gen
 [CampaignVariables]
 BoardingAI=True                      ; the AI may board the player's merchant ships (off by default)
 Boarding_NeutralVessel3=Obstructs    ; attitude of that ship: Compliant, Obstructs or Resists
-Captured_NeutralVessel3=False        ; becomes True when she is taken: use it in a trigger condition
+Boarding_Taskforce2Vessel1=Pirates   ; this ship carries pirates: 8 men, or "Pirates 5" for another number (4 to 16)
+Captured_NeutralVessel3=False        ; True while others hold her, False again when she is freed
+Captures_NeutralVessel3=0            ; how many times she has changed hands
+Holder_NeutralVessel3=Neutral        ; the side that holds her now: Taskforce1, Taskforce2, Neutral
 ```
+The last three are for trigger conditions (`VariableCheck`); write only those you need.
+
+**Pirates** need no `BoardingAI`. On the enemy side they board any merchant ship they have detected within 12 miles, neutral or yours, that makes 15 kn or less and has no warship of yours within 4 miles; up to three boardings at once. A dhow or a trawler sends a skiff from 4 miles, a small craft goes alongside herself. They fight less well than a trained team (0.6 to 1), and a ship they hold flies no flag. On the player's side the order is in the weapons list. If you board a pirate ship, the pirates still aboard defend her.
+
 With `BoardingAI` on, the enemy sends one team at a time, from a helicopter within 20 miles or a warship within 6, against merchant ships of yours that it has detected and that have no warship of yours within 4 miles.
 
 ## Grappling hooks: galleys
@@ -154,7 +175,7 @@ whole crew.
 
 ## Configuration
 `BepInEx\config\com.silvio.seapower.boarding.cfg`: GrappleRangeMeters 25, BoardGapMeters 5, MaxGrappleKnots 12, SecondsPerExchange 4, PrizeCrewShare 0.5, SailorWeight 1, ApproachTimeoutMinutes 30, BreakAwaySeconds 15, MaxHeldTurnDegPerSecond 6.
-Modern boarding (2.0): HelicopterTeam 16, TeamWeight 3, HelicopterMaxTargetKnots 25, HelicopterMaxSeaState 6, BoatMaxTargetKnots 15, BoatMaxSeaState 4, BoatMaxFreeboardMeters 8.
+Modern boarding (2.0): HelicopterTeam 16, TeamWeight 3, HelicopterMaxTargetKnots 25, HelicopterMaxSeaState 6, BoatMaxTargetKnots 15, BoatMaxSeaState 4, BoatMaxFreeboardMeters 8, SmallCraftMaxSeaState 3.
 Sailing ships: BoardShare 0.4, DefendShare 0.6, AssaultBonus 1.3, GrappleReachMeters 45, AiGrappleGapMeters 90, ThrowSeconds 6, MinPrizeCrewShare 0.15, Animate true.
 Boarding fight (1.2): Shock 1.6, ShockExchanges 3, Surprise 0.5, BreakDefenders 0.15, BreakBoarders 0.3, BreakWidth 0.15, MoodDefenders 0.3, MoodBoarders 0.2, LossRate 0.025, CounterRatio 2, CounterChance 0.5. CriticalChance and CriticalFromExchange are no longer used.
 
@@ -192,6 +213,9 @@ ModuleType=SmallMagazine
   - The boat is a real unit: it can be seen, selected, fired at and sunk.
   - New figures: modern teams (Western or Soviet uniform by nation) on the rope, on the ladder, in the boat and on deck; sailors of 1800 and hoplites, boarders and defenders, who fight in pairs and fall.
   - A boarding ladder on the ship's side.
+  - Small fighting craft (3 to 120 t) board with their own hull.
+  - Pirates, declared by the mission.
+  - A ship taken back returns to her own side and flag; the mission can follow who holds her.
 - 2.0.0: modern boarding.
   - Helicopters with 8 seats or more and modern warships send boarding teams; no ini file of theirs has to be changed.
   - Merchant crews comply, barricade themselves or resist; warships fight back.

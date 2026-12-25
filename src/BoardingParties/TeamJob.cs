@@ -29,7 +29,12 @@ internal sealed class TeamJob
 
 	public readonly Taskforce Side;
 
-	public readonly string Nation, CarrierName;
+	public readonly string Nation, CarrierName, Uniform;
+
+	/// <summary>under 120 t: she is her own boat</summary>
+	public readonly bool Direct;
+
+	public readonly bool Pirates;
 
 	public TeamPhase Phase = TeamPhase.Transit;
 
@@ -66,7 +71,11 @@ internal sealed class TeamJob
 		Target = target;
 		ByAir = carrier is Helicopter;
 		Side = carrier._taskforce;
-		Nation = NationOf(carrier);
+		Direct = Teams.Fast(carrier);
+		Pirates = !ByAir && MissionLink.Pirates(carrier) > 0;
+		// pirates fly no flag
+		Nation = Pirates ? null : NationOf(carrier);
+		Uniform = Pirates ? "pir" : People.Team(Nation);
 		CarrierName = Util.Name(carrier);
 		Waiting = _sent = men;
 		_start = _phaseStart = GameTime.missionElapsedTime;
@@ -99,7 +108,14 @@ internal sealed class TeamJob
 		}
 	}
 
-	private string Means => ByAir ? "helicopter" : "boat";
+	/// <summary>Where the boat is lowered, or the small craft starts her run. Pirates send their skiff from far: the mother ship is slow.</summary>
+	private float RunM => Direct ? 700f : Pirates ? 7400f : LaunchM;
+
+	private float Weight => Plugin.TeamWeight.Value * (Pirates ? 0.6f : 1f);
+
+	private bool _contested;
+
+	private bool Held => Parties.Of(Target).Prize && Parties.Of(Target).Men > 0;
 
 	private float Gap => Util.DistanceM(Carrier, Target);
 
@@ -128,7 +144,15 @@ internal sealed class TeamJob
 			TargetGone();
 			return;
 		}
-		if (Target._taskforce == Side)
+		bool contested = Phase == TeamPhase.Transit && Teams.Contested(Target, Side);
+		_contested |= contested;
+		if (_contested && !contested && Phase == TeamPhase.Transit && !Parties.Of(Target).Prize && Util.Unarmed(Target))
+		{
+			Say(Util.Name(Target) + " has thrown the boarders out by herself: nobody is needed.");
+			End("defended by her crew", 0);
+			return;
+		}
+		if (Target._taskforce == Side && !contested)
 		{
 			Say(Util.Name(Target) + " is ours already.");
 			End("target is ours", Landed);
@@ -145,6 +169,18 @@ internal sealed class TeamJob
 			return;
 		}
 		React();
+		SpareHer();
+		if (Direct && (Phase == TeamPhase.RunIn || Phase == TeamPhase.Transfer) && Carrier.IsPlayerObject && NewOrders())
+		{
+			Say($"{CarrierName} is ordered away from {Util.Name(Target)}{(Landed > 0 ? $": {Landed} men are already aboard" : "")}.");
+			if (Landed <= 0)
+			{
+				End("new orders", 0);
+				return;
+			}
+			StandOff();
+			StartWork();
+		}
 		switch (Phase)
 		{
 		case TeamPhase.Transit:
@@ -194,7 +230,8 @@ internal sealed class TeamJob
 		{
 			return;
 		}
-		Mood mood = MissionLink.MoodOf(Target);
+		// a prize crew does not wait for the people who come to take her back
+		Mood mood = Held ? Mood.Obstructs : MissionLink.MoodOf(Target);
 		bool first = !_warned;
 		if (first || Now >= _nextHelm)
 		{
@@ -210,6 +247,52 @@ internal sealed class TeamJob
 		string name = Util.Name(Target);
 		Say(mood == Mood.Compliant ? name + " stops her engines and waits for the boarding team."
 			: name + " does not answer and holds her course at full speed.");
+	}
+
+	private double _nextSpare;
+
+	/// <summary>The AI does not fire on a ship its own men are boarding.</summary>
+	private void SpareHer()
+	{
+		if (Side == Globals._playerTaskforce || Phase == TeamPhase.Transit || Now < _nextSpare)
+		{
+			return;
+		}
+		_nextSpare = Now + 4.0;
+		foreach (ObjectBase o in Singleton<ObjectsManager>.Instance._listOfAllUnits)
+		{
+			if (o == null || o._taskforce != Side || o._currentEngageTasks == null)
+			{
+				continue;
+			}
+			for (int i = o._currentEngageTasks.Count - 1; i >= 0; i--)
+			{
+				if (o._currentEngageTasks[i]._targetObject == Target)
+				{
+					o.RemoveEngageTask(i);
+				}
+			}
+			foreach (WeaponSystem w in o._obp._weaponSystems)
+			{
+				if (w._executingEngageTask && w._targetObject == Target)
+				{
+					w.EndEngageTask();
+				}
+			}
+		}
+	}
+
+	/// <summary>Her men are over: the small craft draws off and is free.</summary>
+	private void StandOff()
+	{
+		if (Direct && !ShipFree)
+		{
+			ShipFree = true;
+			Text("");
+			Boats.SendHome(Boat, Carrier);
+			Boat = null;
+			Mover = null;
+		}
 	}
 
 	private void Helm(int telegraph)
@@ -314,6 +397,24 @@ internal sealed class TeamJob
 			}
 			return;
 		}
+		if (Teams.Contested(Target, Side))
+		{
+			// others are fighting aboard her: circle out of the way until it is decided
+			if (Now >= _nextRoute)
+			{
+				_nextRoute = Now + 15.0;
+				Vector3 off = h.transform.position - Target.transform.position;
+				off.y = 0f;
+				Route(Target.transform.position + Quaternion.Euler(0f, 40f, 0f) * off.normalized * (2300f * Util.M2U));
+				Text("Waiting near " + Util.Name(Target));
+			}
+			if (Now >= _nextNote)
+			{
+				_nextNote = Now + 180.0;
+				Say(CarrierName + " waits: others are aboard " + Util.Name(Target) + ".");
+			}
+			return;
+		}
 		string no = Teams.Refuse(Carrier, Target, final: true);
 		if (no != null)
 		{
@@ -413,10 +514,10 @@ internal sealed class TeamJob
 			End("timeout", 0);
 			return;
 		}
-		if (Gap > LaunchM)
+		if (Gap > RunM)
 		{
 			Station();
-			Text("Closing " + Util.Name(Target) + " to send the boat");
+			Text("Closing " + Util.Name(Target) + (Direct ? " to board her" : " to send the boat"));
 			return;
 		}
 		string no = Teams.Refuse(Carrier, Target, final: true);
@@ -426,11 +527,11 @@ internal sealed class TeamJob
 			if (Now >= _nextNote)
 			{
 				_nextNote = Now + 120.0;
-				Say("The boat waits: " + no + ".");
+				Say((Direct ? CarrierName : "The boat") + " waits: " + no + ".");
 			}
 			return;
 		}
-		if (Carrier._velocityInKnots > 15f)
+		if (!Direct && Carrier._velocityInKnots > 15f)
 		{
 			Station();
 			return;
@@ -438,6 +539,11 @@ internal sealed class TeamJob
 		Deck = Decks.Of(Target);
 		Vector3 d = (Carrier.transform.position - Target.transform.position) * Util.U2M;
 		d.y = 0f;
+		if (Direct)
+		{
+			RunInHerself(d);
+			return;
+		}
 		// she lowers it on the side towards the target
 		Vector3 right = Carrier.transform.right;
 		float side = Vector3.Dot(right, -d) >= 0f ? 1f : -1f;
@@ -445,7 +551,7 @@ internal sealed class TeamJob
 		Vector3 v = Util.Velocity(Carrier) * Util.U2M;
 		Mover = new Mover(d.x, 0, d.z, v.x, v.z, Carrier.transform.eulerAngles.y) { Boat = true, MaxSpeed = 30f * Util.Kn, Accel = 2.0 };
 		BoatSide = Vector3.Dot(Target.transform.right, d) >= 0f ? 1f : -1f;
-		Boat = Boats.Launch(Carrier, Target, Mover, Waiting, Nation);
+		Boat = Boats.Launch(Carrier, Target, Mover, Waiting, Nation, Uniform);
 		if (Boat == null)
 		{
 			Mover = null;
@@ -458,10 +564,32 @@ internal sealed class TeamJob
 		TeamVisuals.Start(this);
 	}
 
+	private void RunInHerself(Vector3 d)
+	{
+		float max = 25f;
+		try
+		{
+			max = Carrier.MaxForwardSpeedInKnots;
+		}
+		catch
+		{
+		}
+		Vector3 v = Util.Velocity(Carrier) * Util.U2M;
+		Mover = new Mover(d.x, 0, d.z, v.x, v.z, Carrier.transform.eulerAngles.y) { Boat = true, MaxSpeed = Mathf.Clamp(max, 10f, 40f) * Util.Kn, Accel = 2.0 };
+		BoatSide = Vector3.Dot(Target.transform.right, d) >= 0f ? 1f : -1f;
+		Carrier.RemoveWaypoints();
+		_mine = null;
+		Boat = Boats.Adopt((Vessel)Carrier, Target, Mover, Waiting);
+		Text("Running in on " + Util.Name(Target));
+		Say($"{CarrierName} runs in on {Util.Name(Target)} with {Waiting} men.", both: true);
+		Go(TeamPhase.RunIn);
+		TeamVisuals.Start(this);
+	}
+
 	/// <summary>The ship keeps about 450 m off the target's beam while her boat is away, unless she is given something else to do.</summary>
 	private void Station()
 	{
-		if (ShipFree || !Util.Alive(Carrier))
+		if (ShipFree || !Util.Alive(Carrier) || Direct && Phase != TeamPhase.Transit)
 		{
 			return;
 		}
@@ -490,7 +618,14 @@ internal sealed class TeamJob
 		{
 		}
 		int tele;
-		if (Gap > 1200f)
+		if (Direct && Gap > RunM)
+		{
+			// a chase: no slowing down before the last cable
+			_nextRoute = Now + 10.0;
+			Route(Lead(max * 0.9f));
+			tele = 5;
+		}
+		else if (Gap > 1200f)
 		{
 			Route(Lead(max * 0.8f) + right * (side * StationM * Util.M2U));
 			tele = Mathf.Clamp(Mathf.CeilToInt((tkn + 8f) / Mathf.Max(5f, max) * 5f), 2, 5);
@@ -519,7 +654,13 @@ internal sealed class TeamJob
 			return;
 		}
 		Vector3 sv = Util.Velocity(Target) * Util.U2M;
-		float x = BoatSide * (Util.SizeM(Target).y * 0.5f + 2.2f);
+		float x = Util.SizeM(Target).y * 0.5f + 2.2f;
+		if (Direct)
+		{
+			Vector3 ahead = Target.transform.forward;
+			x += Util.SizeM(Carrier).y * 0.5f - 1.2f + (float)Mover.Wide(ahead.x * Mover.X + ahead.z * Mover.Z - Deck.LadderZ);
+		}
+		x *= BoatSide;
 		Mover.Step(dt, sv.x, sv.z, Target.transform.eulerAngles.y, x, Deck.LadderZ, 0, 0);
 		if (BoatLost() || Phase == TeamPhase.Aboard)
 		{
@@ -531,17 +672,17 @@ internal sealed class TeamJob
 		}
 		if (Target._velocityInKnots > Plugin.BoatMaxKnots.Value + 3f)
 		{
-			Say(Util.Name(Target) + " is too fast for the boat: it turns back.");
+			Say(Util.Name(Target) + (Direct ? $" is too fast: {CarrierName} gives up." : " is too fast for the boat: it turns back."));
 			End("too fast", 0);
 		}
-		else if (Now - _phaseStart > 1200.0)
+		else if (Now - _phaseStart > (Pirates && !Direct ? 2700.0 : 1200.0))
 		{
-			Say("The boat cannot come alongside " + Util.Name(Target) + ": it turns back.");
+			Say((Direct ? CarrierName : "The boat") + " cannot come alongside " + Util.Name(Target) + (Direct ? "." : ": it turns back."));
 			End("boat timeout", 0);
 		}
 		else if (Mover.Dist < 3.0 && Mover.RelSpeed < 1.5)
 		{
-			Say($"The boat is alongside {Util.Name(Target)}: {Waiting} men go up the ladder.", both: true);
+			Say($"{(Direct ? CarrierName : "The boat")} is alongside {Util.Name(Target)}: {Waiting} men go up the ladder.", both: true);
 			_nextMan = Now + 8.0;
 			Go(TeamPhase.Transfer);
 		}
@@ -559,11 +700,11 @@ internal sealed class TeamJob
 		Waiting = 0;
 		if (lost > 0)
 		{
-			Say($"The boat of {CarrierName} is sunk with {lost} men.", both: true);
+			Say(Direct ? $"{CarrierName} is lost with the {lost} men still in her." : $"The boat of {CarrierName} is sunk with {lost} men.", both: true);
 		}
 		else
 		{
-			Say($"The boat of {CarrierName} is sunk alongside {Util.Name(Target)}.");
+			Say(Direct ? $"{CarrierName} is lost alongside {Util.Name(Target)}." : $"The boat of {CarrierName} is sunk alongside {Util.Name(Target)}.");
 		}
 		if (Phase == TeamPhase.Aboard)
 		{
@@ -618,7 +759,7 @@ internal sealed class TeamJob
 		{
 			_nextMan += every;
 			Waiting--;
-			bool shot = Util.Unarmed(Target) ? MissionLink.MoodOf(Target) == Mood.Resists && Rnd.NextDouble() < 0.06 : Rnd.NextDouble() < 0.15;
+			bool shot = Util.Unarmed(Target) && !Held ? MissionLink.MoodOf(Target) == Mood.Resists && Rnd.NextDouble() < 0.06 : Rnd.NextDouble() < 0.15;
 			if (shot)
 			{
 				Plugin.Log("One man hit going aboard " + Util.Name(Target));
@@ -646,6 +787,7 @@ internal sealed class TeamJob
 		{
 			Leave(true);
 		}
+		StandOff();
 		StartWork();
 	}
 
@@ -703,12 +845,17 @@ internal sealed class TeamJob
 			mood = Mood.Garrison;
 			crew = party.Men;
 		}
+		else if (MissionLink.Pirates(Target) > 0 && Teams.Aboard(Target) > 0)
+		{
+			mood = Mood.Garrison;
+			crew = Teams.Aboard(Target);
+		}
 		else
 		{
 			crew = Parties.Crew(Target) + (party.Declared && !party.Sail && !party.Prize ? party.Men : 0);
 			mood = Util.Unarmed(Target) ? MissionLink.MoodOf(Target) : Mood.Warship;
 		}
-		Fight = new TeamFight(mood, Landed, crew, Plugin.TeamWeight.Value, Rnd.NextDouble);
+		Fight = new TeamFight(mood, Landed, crew, Weight, Rnd.NextDouble, Plugin.TeamWeight.Value * (party.Prize ? party.Worth : MissionLink.Pirates(Target) > 0 ? 0.6 : 1.0));
 		Go(TeamPhase.Aboard);
 		_nextReport = Now + 120.0;
 		Plugin.Log($"Team aboard {Util.Name(Target)}: {Landed} men, {mood}, crew {crew}; bridge {Fight.BridgeAt:0} s, ship {Fight.ShipAt:0} s");
@@ -724,7 +871,7 @@ internal sealed class TeamJob
 
 	private void Work(float dt)
 	{
-		if (Fight.Mood == Mood.Garrison)
+		if (Fight.Mood == Mood.Garrison && Parties.Of(Target).Prize)
 		{
 			Parties.Of(Target).Men = Math.Max(0, Fight.Crew - Fight.Down);
 		}
@@ -735,6 +882,10 @@ internal sealed class TeamJob
 		{
 			Say($"BOARDING REPULSED: the team from {CarrierName} is overwhelmed aboard {name}.", both: true);
 			Plugin.Log($"Team lost aboard {name} after {Fight.Time:0} s, {Fight.Down} of the crew down");
+			if (!Parties.Of(Target).Prize && MissionLink.Pirates(Target) > 0)
+			{
+				Teams.Spend(Target, Fight.Down);
+			}
 			End("repulsed", 0);
 			return;
 		}
@@ -747,9 +898,19 @@ internal sealed class TeamJob
 		if (end == FightEnd.Taken)
 		{
 			int men = Landed;
-			Prize.Take(Target, Side, Nation, men, "Boarding team");
+			if (Prize.Take(Target, Side, Nation, men, Pirates ? "Pirates" : "Boarding team", Pirates ? 0.6f : 1f))
+			{
+				bool back = !ByAir && Util.Alive(Carrier);
+				Say($"FREED: {name} is back in the hands of her crew, under her own flag{(back ? $"; the {men} men return to {CarrierName}" : "")}.", both: true);
+				End("freed", 0);
+				if (back)
+				{
+					Teams.Rejoin(Carrier, men);
+				}
+				return;
+			}
 			Say($"CAPTURED: {name} has been taken by the team from {CarrierName}; {men} men stay aboard.", both: false);
-			Util.Alert(Target, $"{name} is taken: she stops and hoists our colours.");
+			Util.Alert(Target, Pirates ? $"{name} is in the hands of pirates: she stops and hauls her flag down." : $"{name} is taken: she stops and hoists our colours.");
 			End("captured", men);
 			return;
 		}

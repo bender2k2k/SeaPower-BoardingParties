@@ -94,7 +94,7 @@ internal static class Patches
 	{
 		try
 		{
-			if (value != null && (Boats.Is(value) || Boats.Is(__instance.ParentObjectBase) || Jobs.Involved(__instance.ParentObjectBase) || Teams.Involved(__instance.ParentObjectBase)))
+			if (value != null && (Boats.Is(value) || Boats.Is(__instance.ParentObjectBase) || Boats.Steered(value) || Boats.Steered(__instance.ParentObjectBase) || Jobs.Involved(__instance.ParentObjectBase) || Teams.Involved(__instance.ParentObjectBase)))
 			{
 				value = null;
 			}

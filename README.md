@@ -30,7 +30,7 @@ The result is in `src/<project>/bin/Release/netstandard2.1/`. The build is deter
 Both run the mod's own files outside the game:
 
 - `tests/HaulBench`: ships hauled together by the hooks; no ship is pushed or turned.
-- `tests/TeamBench`: modern boardings - crews, fights, the flight of the helicopter over the deck, the run of the boat.
+- `tests/TeamBench`: modern boardings - crews, fights, the flight of the helicopter over the deck, the run of the boat and of small craft.
 
 ```
 dotnet run --project tests/HaulBench -c Release
@@ -43,7 +43,7 @@ The DLL on the Workshop is the one this source gives. Its SHA-256:
 
 | Version | File | SHA-256 |
 |---|---|---|
-| 2.1.0 | `BoardingParties.dll` | `5005908f4f64cb9231fbf4b72f9ff6582e6e505d1b913070f7f1c920246c3906` |
+| 2.1.0 | `BoardingParties.dll` | `af6a7b7b6d2d896b035e12901db7d5fa9d7c0f70a89d95f2343d61dc24d917a7` |
 
 ## License
 

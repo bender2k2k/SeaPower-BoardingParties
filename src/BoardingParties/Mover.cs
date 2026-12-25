@@ -88,6 +88,12 @@ internal sealed class Mover
 		Heading = Wrap(Heading + Math.Max(-rate, Math.Min(rate, turn)));
 	}
 
+	/// <summary>A craft that is no rubber boat keeps wide of the ship until she is nearly abreast of her place: extra metres abeam.</summary>
+	public static double Wide(double along)
+	{
+		return Math.Min(60.0, Math.Max(0.0, Math.Abs(along) - 4.0) * 0.35);
+	}
+
 	public static double Wrap(double a)
 	{
 		a %= 360.0;

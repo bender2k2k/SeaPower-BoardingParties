@@ -8,7 +8,10 @@ namespace BoardingParties;
 /// <summary>What the mission file can say to the mod, and what the mod tells the mission: the [CampaignVariables] of the mission.
 /// BoardingAI=True                      the AI may board the player's merchant ships
 /// Boarding_&lt;unit>=Compliant|Obstructs|Resists   how the people of that merchant ship behave (unit = her section, e.g. NeutralVessel3)
-/// Captured_&lt;unit>=False                set to True when that ship is taken</summary>
+/// Boarding_&lt;unit>=Pirates | Pirates 6     she carries pirates (8, or that many), whatever she is
+/// Captured_&lt;unit>=False                True while strangers hold that ship, False again when she is freed
+/// Captures_&lt;unit>=0                    how many times she has changed hands
+/// Holder_&lt;unit>=Neutral                the side that holds her now (Taskforce1, Taskforce2, Neutral)</summary>
 internal static class MissionLink
 {
 	private static readonly Dictionary<ObjectBase, Mood> Moods = new Dictionary<ObjectBase, Mood>();
@@ -44,13 +47,62 @@ internal static class MissionLink
 		}
 	}
 
-	public static void Captured(ObjectBase ship)
+	/// <summary>She has changed hands: taken by strangers, or freed.</summary>
+	public static void Captured(ObjectBase ship, bool held = true)
 	{
 		MissionManager.CampaignVariable v = Var("Captured_" + ship._sectionName);
 		if (v != null)
 		{
-			v._boolValue = true;
-			v._floatValue = 1f;
+			v._boolValue = held;
+			v._floatValue = held ? 1f : 0f;
+		}
+		v = Var("Captures_" + ship._sectionName);
+		if (v != null)
+		{
+			v._floatValue += 1f;
+		}
+		v = Var("Holder_" + ship._sectionName);
+		if (v != null)
+		{
+			v._stringValue = ship._taskforce?._nameInMissionFile ?? "";
+		}
+		Plugin.Log($"Mission variables of [{ship._sectionName}]: Captured {Var("Captured_" + ship._sectionName)?._boolValue}, Captures {Var("Captures_" + ship._sectionName)?._floatValue}, Holder {Var("Holder_" + ship._sectionName)?._stringValue}");
+	}
+
+	private static int PirateCount(string value)
+	{
+		string s = (value ?? "").Trim();
+		if (!s.StartsWith("Pirates", StringComparison.OrdinalIgnoreCase))
+		{
+			return 0;
+		}
+		return int.TryParse(s.Substring(7).Trim(' ', ',', ':'), out int n) && n > 0 ? Math.Max(4, Math.Min(16, n)) : 8;
+	}
+
+	/// <summary>Pirates this ship sails with, by the mission's word; 0 for everybody else.</summary>
+	public static int Pirates(ObjectBase ship)
+	{
+		return ship == null || string.IsNullOrEmpty(ship._sectionName) ? 0 : PirateCount(Var("Boarding_" + ship._sectionName)?._stringValue);
+	}
+
+	public static bool AnyPirates
+	{
+		get
+		{
+			try
+			{
+				foreach (KeyValuePair<string, MissionManager.CampaignVariable> e in Singleton<MissionManager>.Instance._campaignVariables)
+				{
+					if (e.Key.StartsWith("Boarding_") && PirateCount(e.Value._stringValue) > 0)
+					{
+						return true;
+					}
+				}
+			}
+			catch
+			{
+			}
+			return false;
 		}
 	}
 
@@ -67,6 +119,11 @@ internal static class MissionLink
 		{
 			mood = given;
 			how = "from the mission";
+		}
+		else if (Pirates(ship) > 0)
+		{
+			mood = Mood.Resists;
+			how = "pirates";
 		}
 		else
 		{
@@ -87,6 +144,19 @@ internal static class MissionLink
 		Moods[ship] = mood;
 		Plugin.Log($"Attitude of {Util.Name(ship)} [{ship._sectionName}]: {mood} ({how})");
 		return mood;
+	}
+
+	/// <summary>A warship of that side within so many miles of the ship.</summary>
+	public static bool Guarded(ObjectBase ship, Taskforce by, float nm)
+	{
+		foreach (ObjectBase o in Singleton<ObjectsManager>.Instance._listOfAllUnits)
+		{
+			if (o != null && o != ship && o._taskforce == by && o is Vessel && Util.Alive(o) && !Util.Unarmed(o) && !Util.IsProp(o) && Util.DistanceM(o, ship) < nm * 1852f)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/// <summary>A warship of her own side within that many miles.</summary>
